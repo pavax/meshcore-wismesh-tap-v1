@@ -1,6 +1,5 @@
 #pragma once
 
-#ifdef RAK_WISMESHTAP
 
 #include <Arduino.h>
 #include <Wire.h>
@@ -67,4 +66,3 @@ private:
   static void toLandscape(uint16_t rx, uint16_t ry, int16_t& x, int16_t& y);
 };
 
-#endif
