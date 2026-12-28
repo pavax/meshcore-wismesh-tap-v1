@@ -113,7 +113,7 @@ static void applyRow(UITask* task, int row) {
     return;
   }
   if (row == 1) {
-    settings.cycleKeepDisplayOn();
+    settings.setNextKeepDisplayOnOption();
     return;
   }
   if (row == 2) {

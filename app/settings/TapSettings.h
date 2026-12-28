@@ -27,7 +27,7 @@ public:
   bool setAutoOffDelay(uint32_t seconds);
 
   KeepDisplayOn keepDisplayOn() const;
-  void cycleKeepDisplayOn();
+  void setNextKeepDisplayOnOption();
   bool checkKeepDisplayAwake(bool usb_powered, bool phone_connected) const;
 
   bool previewMessages() const;

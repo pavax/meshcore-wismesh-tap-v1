@@ -61,7 +61,7 @@ KeepDisplayOn TapSettings::keepDisplayOn() const {
   return KEEP_DISPLAY_USB;
 }
 
-void TapSettings::cycleKeepDisplayOn() {
+void TapSettings::setNextKeepDisplayOnOption() {
   if (!_prefs) return;
   KeepDisplayOn next = (KeepDisplayOn)((keepDisplayOn() + 1) % 4);
   customSet(_prefs, KEY_KEEP_ON, keepDisplayValue(next));
