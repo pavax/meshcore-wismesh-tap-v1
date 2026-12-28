@@ -1880,7 +1880,8 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, from.name, text);
-  if (!in_chat_ui || isDisplayOff()) {
+  // With the phone connected the message goes there; no preview on the device.
+  if ((!in_chat_ui || isDisplayOff()) && !hasConnection()) {
     openMsgPreview();
   } else {
     _next_refresh = 0;
@@ -1915,7 +1916,8 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
-  if (!in_chat_ui || isDisplayOff()) {
+  // With the phone connected the message goes there; no preview on the device.
+  if ((!in_chat_ui || isDisplayOff()) && !hasConnection()) {
     openMsgPreview();
   } else {
     _next_refresh = 0;
