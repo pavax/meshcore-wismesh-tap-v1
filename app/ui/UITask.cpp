@@ -1124,7 +1124,12 @@ class MsgPreviewScreen : public TapUIScreen {
   #define MAX_UNREAD_MSGS   32
   int num_unread;
   int head = MAX_UNREAD_MSGS - 1; // index of latest unread message
+  int browse = MAX_UNREAD_MSGS - 1; // index of the preview on screen
   MsgEntry unread[MAX_UNREAD_MSGS];
+
+  int oldestIndex() const {
+    return (head + MAX_UNREAD_MSGS - num_unread + 1) % MAX_UNREAD_MSGS;
+  }
 
 public:
   MsgPreviewScreen(UITask* task, mesh::RTCClock* rtc) : _task(task), _rtc(rtc) { num_unread = 0; }
@@ -1135,6 +1140,7 @@ public:
   void addPreview(uint8_t path_count, const char* from_name, const char* msg) {
     head = (head + 1) % MAX_UNREAD_MSGS;
     if (num_unread < MAX_UNREAD_MSGS) num_unread++;
+    browse = head;
 
     auto p = &unread[head];
     p->timestamp = _rtc->getCurrentTime();
@@ -1147,14 +1153,19 @@ public:
   }
 
   int render(DisplayDriver& display) override {
-    char tmp[16];
+    char tmp[24];
     display.setCursor(0, 0);
     display.setTextSize(1);
     display.setColor(UIColor::corp_blue);
-    sprintf(tmp, "Unread: %d", num_unread);
+    int pos = 1;
+    if (num_unread > 0) {
+      pos = (head - browse + MAX_UNREAD_MSGS) % MAX_UNREAD_MSGS + 1;
+      if (pos > num_unread) pos = num_unread;
+    }
+    snprintf(tmp, sizeof(tmp), "Unread Msg: %d/%d", pos, num_unread);
     display.print(tmp);
 
-    auto p = &unread[head];
+    auto p = &unread[browse];
 
     int secs = _rtc->getCurrentTime() - p->timestamp;
     if (secs < 60) {
@@ -1186,27 +1197,34 @@ public:
 
   bool handleInput(char c) override {
     if (c == KEY_UP) {
-      if (num_unread > 1) {
-        head = (head + 1) % MAX_UNREAD_MSGS;
+      // Newer unread message. Stay on the newest.
+      if (num_unread > 1 && browse != head) {
+        browse = (browse + 1) % MAX_UNREAD_MSGS;
       }
       return true;
     }
     if (c == KEY_DOWN) {
-      if (num_unread > 1) {
-        head = (head + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
+      // Older unread message. Stay on the oldest.
+      if (num_unread > 1 && browse != oldestIndex()) {
+        browse = (browse + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
       }
       return true;
     }
     if (c == KEY_NEXT || c == KEY_RIGHT) {
-      head = (head + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
-      num_unread--;
-      if (num_unread == 0 && !_task->resumeCompose()) {
-        _task->gotoHomeScreen();
+      // Button: next older unread message. On the oldest, clear the queue and leave.
+      int pos = (head - browse + MAX_UNREAD_MSGS) % MAX_UNREAD_MSGS + 1;
+      if (pos < num_unread) {
+        browse = (browse + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
+        return true;
       }
+      num_unread = 0;
+      browse = head;
+      if (!_task->resumeCompose()) _task->gotoHomeScreen();
       return true;
     }
     if (c == KEY_ENTER) {
       num_unread = 0;  // clear unread queue
+      browse = head;
       if (!_task->resumeCompose()) _task->gotoHomeScreen();
       return true;
     }
@@ -1215,7 +1233,7 @@ public:
 
   bool handleTap(int16_t lx, int16_t ly) override {
     (void)lx; (void)ly;
-    // Tap opens chats list (history kept in ChatStore); button NEXT still cycles.
+    // Tap opens chats list (history kept in ChatStore).
     if (!_task->resumeCompose()) _task->openChatsList();
     return true;
   }
