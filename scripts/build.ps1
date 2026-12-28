@@ -1,9 +1,13 @@
-# Builds the firmware into out\ with the local Docker image and its PlatformIO cache.
+# Builds the firmware into out\ with the local Docker image.
+# The project and the PlatformIO cache live in Docker volumes, because
+# building from a mounted Windows folder is very slow.
 $ErrorActionPreference = 'Stop'
 
 $envName = 'tap_touch_ble'
 $image = 'meshcore-tap-pio:local'
 $cache = Join-Path $env:LOCALAPPDATA 'meshcore-tap-build'
+$cacheVolume = 'meshcore-tap-platformio'
+$projectVolume = 'meshcore-tap-project'
 $root = Split-Path -Parent $PSScriptRoot
 $sub = Join-Path (Join-Path $root 'external') 'MeshCore'
 
@@ -14,9 +18,6 @@ function Assert-LastExit($what) {
 $imageId = docker images -q $image
 Assert-LastExit 'docker images'
 if (-not $imageId) { throw "Docker image $image is missing. Build it from the Dockerfile in $cache" }
-foreach ($dir in 'platformio', 'pip-cache') {
-    if (-not (Test-Path (Join-Path $cache $dir))) { throw "Cache folder is missing: $(Join-Path $cache $dir)" }
-}
 
 git -C $root submodule sync --quiet
 Assert-LastExit 'git submodule sync'
@@ -35,25 +36,32 @@ if (Test-Path (Join-Path $sub 'platformio.local.ini')) {
     throw 'external/MeshCore/platformio.local.ini changes the build, remove it'
 }
 
-# PlatformIO reports success even if the UF2 step fails, so never reuse an old file
-$build = Join-Path $sub ".pio/build/$envName"
-if (Test-Path "$build/firmware.uf2") { Remove-Item "$build/firmware.uf2" }
-
-$pio = "pio run -c ../../envs/tap-touch.ini -e $envName"
-docker run --rm `
-    -v "${root}:/workspace" `
-    -v "$(Join-Path $cache 'platformio'):/root/.platformio" `
-    -v "$(Join-Path $cache 'pip-cache'):/root/.cache/pip" `
-    -e PLATFORMIO_CORE_DIR=/root/.platformio `
-    -e PIP_CACHE_DIR=/root/.cache/pip `
-    -w /workspace/external/MeshCore `
-    $image `
-    bash -lc "$pio && $pio -t create_uf2"
-Assert-LastExit 'Build'
+# Fill the cache volume once from the old cache folder, which stays untouched.
+$seeded = docker run --rm -v "${cacheVolume}:/root/.platformio" $image `
+    bash -c 'test -f /root/.platformio/.meshcore-tap-seeded && echo yes || echo no'
+Assert-LastExit 'Cache check'
+if ($seeded -ne 'yes') {
+    $seed = Join-Path $cache 'platformio'
+    if (-not (Test-Path $seed)) { throw "Cache folder is missing: $seed" }
+    Write-Host "Copying $seed into the Docker volume $cacheVolume"
+    docker run --rm -v "${seed}:/seed:ro" -v "${cacheVolume}:/root/.platformio" $image `
+        bash -c 'cp -a /seed/. /root/.platformio/ && touch /root/.platformio/.meshcore-tap-seeded'
+    Assert-LastExit 'Cache copy'
+}
 
 $out = Join-Path $root 'out'
 New-Item -ItemType Directory -Force $out | Out-Null
-foreach ($ext in 'zip', 'uf2') {
-    Copy-Item "$build/firmware.$ext" (Join-Path $out "$envName.$ext") -Force
-}
+$oldUf2 = Join-Path $out "$envName.uf2"
+if (Test-Path $oldUf2) { Remove-Item $oldUf2 }
+
+docker run --rm `
+    -v "${root}:/src:ro" `
+    -v "${projectVolume}:/workspace" `
+    -v "${cacheVolume}:/root/.platformio" `
+    -v "${out}:/out" `
+    -e PLATFORMIO_CORE_DIR=/root/.platformio `
+    $image `
+    python3 /src/scripts/docker-build.py $envName
+Assert-LastExit 'Build'
+
 Write-Host "Done: out\$envName.zip and out\$envName.uf2"

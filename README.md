@@ -12,6 +12,8 @@ Windows, with my local Docker image `meshcore-tap-pio:local`:
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
 
+The Windows build keeps the project and the PlatformIO cache in the Docker volumes `meshcore-tap-project` and `meshcore-tap-platformio`. It copies your current files into the project volume before each build. The first run fills the cache volume from `%LOCALAPPDATA%\meshcore-tap-build\platformio`.
+
 Linux, with PlatformIO installed:
 
 ```bash
