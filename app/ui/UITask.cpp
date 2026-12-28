@@ -137,7 +137,7 @@ class HomeScreen : public TapUIScreen {
     ADVERT,
     GPS,
     DISCOVERY,
-    DISPLAY,
+    DISPLAY_PAGE,
     SHUTDOWN,
     Count    // keep as last
   };
@@ -439,7 +439,7 @@ public:
       case HomePage::ADVERT: return "Advert";
       case HomePage::GPS: return "GPS";
       case HomePage::DISCOVERY: return "Discover";
-      case HomePage::DISPLAY: return "Display";
+      case HomePage::DISPLAY_PAGE: return "Display";
       case HomePage::SHUTDOWN: return "Hibernate";
       default: return "";
     }
@@ -872,7 +872,7 @@ public:
         display.setColor(UIColor::title_txt);
         drawAktionButton(display, HINT_DISCOVER);
       }
-    } else if (_page == HomePage::DISPLAY) {
+    } else if (_page == HomePage::DISPLAY_PAGE) {
       display.setTextSize(1);
       display.setColor(UIColor::primary_txt);
       display.drawTextCentered(display.width() / 2, 28, "Display settings");
@@ -944,7 +944,7 @@ public:
       _task->openChatsList();
       return true;
     }
-    if (c == KEY_ENTER && _page == HomePage::DISPLAY) {
+    if (c == KEY_ENTER && _page == HomePage::DISPLAY_PAGE) {
       _task->openDisplaySettings();
       return true;
     }
@@ -1039,7 +1039,7 @@ public:
     if (_page == HomePage::BLUETOOTH) return false;
     if (_page == HomePage::ADVERT) return false;
     if (_page == HomePage::CHATS) return false;
-    if (_page == HomePage::DISPLAY) return false;
+    if (_page == HomePage::DISPLAY_PAGE) return false;
     if (_page == HomePage::DISCOVERY) return false;
 
     if (_page == HomePage::SHUTDOWN) {
