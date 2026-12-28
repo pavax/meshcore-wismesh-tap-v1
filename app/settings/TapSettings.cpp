@@ -2,6 +2,7 @@
 #include <helpers/CompanionNodePrefs.h>
 #include <helpers/BaseChatMesh.h>
 #include <helpers/KeyValueStore.h>
+#include <stdlib.h>
 #include <string.h>
 
 static const char* KEY_KEEP_ON = "tap_keep_on";
@@ -50,6 +51,26 @@ bool TapSettings::setAutoOffDelay(uint32_t seconds) {
   _prefs->ui_auto_off_delay = seconds;
   save();
   return true;
+}
+
+bool TapSettings::setAutoOffDelayText(const char* text, const char** error) {
+  if (error) *error = nullptr;
+  if (!text || !text[0]) {
+    if (error) *error = "Enter seconds";
+    return false;
+  }
+  for (const char* p = text; *p; p++) {
+    if (*p < '0' || *p > '9') {
+      if (error) *error = "Numbers only";
+      return false;
+    }
+  }
+  unsigned long value = strtoul(text, nullptr, 10);
+  if (value > AUTO_OFF_MAX_S) {
+    if (error) *error = "Max 86400 s";
+    return false;
+  }
+  return setAutoOffDelay((uint32_t)value);
 }
 
 KeepDisplayOn TapSettings::keepDisplayOn() const {

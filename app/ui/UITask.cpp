@@ -561,7 +561,7 @@ public:
 
       char time_str[8] = "--:--";
       char date_str[12] = "";
-      if (_node_prefs->ui_show_clock) {
+      if (_task->settings().showClock()) {
         if (rtc_valid) {
           uint32_t local_now = (uint32_t)((int64_t)raw_now + (int64_t)(_node_prefs->tz_offset * 3600.0f));
           DateTime dt (local_now);
@@ -576,7 +576,7 @@ public:
         }
       }
 
-      if (_node_prefs->ui_show_clock && compact_screen) {
+      if (_task->settings().showClock() && compact_screen) {
         display.setColor(UIColor::primary_txt);
         display.setTextSize(1);
         snprintf(tmp, sizeof(tmp), "MSG:%d", _task->getMsgCount());
@@ -627,7 +627,7 @@ public:
         display.setTextSize(2);
         sprintf(tmp, "MSG: %d", _task->getMsgCount());
         display.drawTextCentered(display.width() / 2, 22, tmp);
-        if (_node_prefs->ui_show_clock) {
+        if (_task->settings().showClock()) {
           display.setTextSize(3);
           display.drawTextCentered(display.width() / 2, 60, time_str);
           display.setTextSize(1);
@@ -636,14 +636,14 @@ public:
         if (_task->hasConnection()) {
           display.setColor(UIColor::primary_txt);
           display.setTextSize(1);
-          if (_node_prefs->ui_show_clock)
+          if (_task->settings().showClock())
             display.drawTextCentered(display.width() / 2, 110, "< Connected >");
           else
             display.drawTextCentered(display.width() / 2, 43, "< Connected >");
         } else if (_task->getBLEPin() != 0) { // BT pin
           display.setColor(UIColor::primary_txt);
           sprintf(tmp, "Pin:%lu", (unsigned long)_task->getBLEPin());
-          if (_node_prefs->ui_show_clock) {
+          if (_task->settings().showClock()) {
             display.setTextSize(1);
             display.drawTextCentered(display.width() / 2, 110, tmp);
           } else {
@@ -1361,22 +1361,11 @@ void UITask::openAutoOffEditor() {
 }
 
 void UITask::acceptNumberInput(const char* text) {
-  if (!text || !text[0]) {
-    showAlert("Enter seconds", 1000);
+  const char* error = nullptr;
+  if (!_settings.setAutoOffDelayText(text, &error)) {
+    if (error) showAlert(error, 1000);
     return;
   }
-  for (const char* p = text; *p; p++) {
-    if (*p < '0' || *p > '9') {
-      showAlert("Numbers only", 1000);
-      return;
-    }
-  }
-  unsigned long value = strtoul(text, nullptr, 10);
-  if (value > 86400) {
-    showAlert("Max 86400 s", 1000);
-    return;
-  }
-  if (!_settings.setAutoOffDelay((uint32_t)value)) return;
   refreshAutoOff();
   openDisplaySettings();
 }
@@ -1496,7 +1485,7 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
 
   if (_display != NULL) {
     if (_display->isOn()) {
-      _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
+      _auto_off = millis() + _settings.autoOffDelay() * 1000;  // extend the auto-off timer
       _next_refresh = 100;  // trigger refresh
       if (_node_prefs->ui_backlight_on_msgs) {
         _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
@@ -1530,7 +1519,7 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
 
   if (_display != NULL) {
     if (_display->isOn()) {
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
+    _auto_off = millis() + _settings.autoOffDelay() * 1000;  // extend the auto-off timer
     _next_refresh = 100;  // trigger refresh
     }
   }
@@ -1673,7 +1662,7 @@ void UITask::loop() {
     const bool tapped = native_ui ? tap_touch.pollPhysical(lx, ly)
                                   : tap_touch.pollLogical(lx, ly);
     if (tapped) {
-      _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+      _auto_off = millis() + _settings.autoOffDelay() * 1000;
       // Vertical drag → scroll lists (never page nav). Keyboard screens keep KEY_UP/DOWN.
       int8_t scroll = tap_touch.consumeScrollDir();
       if (scroll != 0) {
@@ -1689,7 +1678,7 @@ void UITask::loop() {
 
   if (c != 0 && curr) {
     curr->handleInput(c);
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;   // extend auto-off timer
+    _auto_off = millis() + _settings.autoOffDelay() * 1000;   // extend auto-off timer
     _next_refresh = 100;  // trigger refresh
   }
 
@@ -1754,7 +1743,7 @@ char UITask::checkDisplayOn(char c) {
       _display->turnOn(_node_prefs->ui_max_partial);   // turn display on and consume event
       c = 0;
     }
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;   // extend auto-off timer
+    _auto_off = millis() + _settings.autoOffDelay() * 1000;   // extend auto-off timer
     if (_node_prefs->ui_backlight_on_keys) {
       _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
     }

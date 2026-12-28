@@ -31,6 +31,8 @@ public:
 
   uint32_t autoOffDelay() const;
   bool setAutoOffDelay(uint32_t seconds);
+  // Empty, non-digit, or over 86400 returns false and does not save.
+  bool setAutoOffDelayText(const char* text, const char** error);
 
   KeepDisplayOn keepDisplayOn() const;
   void setKeepDisplayOn(KeepDisplayOn mode);
