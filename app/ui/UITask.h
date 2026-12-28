@@ -112,8 +112,11 @@ class UITask : public AbstractUITask {
   TapUIScreen* chat_compose;
   ChatStore _chat;
 #endif
+  bool _resume_compose = false;  // the message screen covers an unsent text
   TapUIScreen* curr;
 
+  bool isDisplayOff() const { return _display != NULL && !_display->isOn(); }
+  void openMsgPreview();
   void userLedHandler();
 
   // Button action handlers
@@ -145,6 +148,7 @@ public:
              BaseChatMesh* mesh, uint32_t ble_pin, const char* ver, const char* build_date);
 
   void gotoHomeScreen() { setCurrScreen(home); }
+  bool resumeCompose();
   void openNameEditor();
 #if defined(UI_HAS_TOUCH) && UI_HAS_TOUCH
   void openChatsList();

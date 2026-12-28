@@ -1670,14 +1670,14 @@ public:
     if (c == KEY_NEXT || c == KEY_RIGHT) {
       head = (head + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
       num_unread--;
-      if (num_unread == 0) {
+      if (num_unread == 0 && !_task->resumeCompose()) {
         _task->gotoHomeScreen();
       }
       return true;
     }
     if (c == KEY_ENTER) {
       num_unread = 0;  // clear unread queue
-      _task->gotoHomeScreen();
+      if (!_task->resumeCompose()) _task->gotoHomeScreen();
       return true;
     }
     return false;
@@ -1687,7 +1687,7 @@ public:
   bool handleTap(int16_t lx, int16_t ly) override {
     (void)lx; (void)ly;
     // Tap opens chats list (history kept in ChatStore); button NEXT still cycles.
-    _task->openChatsList();
+    if (!_task->resumeCompose()) _task->openChatsList();
     return true;
   }
 #endif
@@ -1877,16 +1877,13 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, from.name, text);
-  if (!in_chat_ui) {
-    setCurrScreen(msg_preview);
+  if (!in_chat_ui || isDisplayOff()) {
+    openMsgPreview();
   } else {
     _next_refresh = 0;
   }
 
   if (_display != NULL) {
-    if (!_display->isOn() && !hasConnection()) {
-      _display->turnOn(_node_prefs->ui_max_partial);
-    }
     if (_display->isOn()) {
       _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
       _next_refresh = 100;  // trigger refresh
@@ -1915,16 +1912,13 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
-  if (!in_chat_ui) {
-    setCurrScreen(msg_preview);
+  if (!in_chat_ui || isDisplayOff()) {
+    openMsgPreview();
   } else {
     _next_refresh = 0;
   }
 
   if (_display != NULL) {
-    if (!_display->isOn() && !hasConnection()) {
-      _display->turnOn(_node_prefs->ui_max_partial);
-    }
     if (_display->isOn()) {
     _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
     _next_refresh = 100;  // trigger refresh
@@ -1945,7 +1939,9 @@ void UITask::onQueueSizeChanged(int msgcount) {
       return;
     }
 #endif
-    gotoHomeScreen();
+    // Fetched by the phone while the display is off: still show it after the wake.
+    if (curr == msg_preview && isDisplayOff()) return;
+    if (!resumeCompose()) gotoHomeScreen();
   }
 }
 
@@ -1989,6 +1985,20 @@ void UITask::userLedHandler() {
 void UITask::setCurrScreen(TapUIScreen* c) {
   curr = c;
   _next_refresh = 100;
+}
+
+// A message that arrives with the display off waits here for the next button wake.
+void UITask::openMsgPreview() {
+  if (curr == chat_compose) _resume_compose = true;
+  setCurrScreen(msg_preview);
+}
+
+// Back to a text that was being written when the message came in.
+bool UITask::resumeCompose() {
+  if (!_resume_compose) return false;
+  _resume_compose = false;
+  setCurrScreen(chat_compose);
+  return true;
 }
 
 /*
