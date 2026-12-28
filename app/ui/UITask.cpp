@@ -1,6 +1,7 @@
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
 #include "target.h"
+#include "GpsCourse.h"
 #include <time.h>
 #include <RTClib.h>
 #ifdef ENABLE_WIFI_INTERFACE
@@ -1027,6 +1028,8 @@ public:
         const int compass_cx = display.width() - compass_r - 3;
         const int compass_cy = 29;
         const int text_right = compass_cx - compass_r - 2;
+
+        cog_valid = gpsCourseOverGroundDeg(cog_deg);
 
         display.setColor(UIColor::secondary_txt);
         display.drawTextLeftAlign(0, y, "Sat");
