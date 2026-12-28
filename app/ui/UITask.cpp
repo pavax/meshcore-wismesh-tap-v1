@@ -40,16 +40,6 @@
 
 #include "icons.h"
 
-// True when USB power or a phone connection should hold the display on.
-static bool checkKeepDisplayAwake(NodePrefs* prefs, bool usb_powered, bool phone_connected) {
-  switch (tapKeepDisplayOn(prefs)) {
-    case KEEP_DISPLAY_BLE: return phone_connected;
-    case KEEP_DISPLAY_USB_BLE: return usb_powered || phone_connected;
-    case KEEP_DISPLAY_NEVER: return false;
-    default: return usb_powered;
-  }
-}
-
 class SplashScreen : public TapUIScreen {
   UITask* _task;
   unsigned long dismiss_after;
@@ -1279,7 +1269,8 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
 #endif
 
   _node_prefs = node_prefs;
-  _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+  _settings.begin(node_prefs, mesh);
+  _auto_off = millis() + _settings.autoOffDelay() * 1000;
   _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
 
   if (_display != NULL) {
@@ -1364,9 +1355,7 @@ void UITask::openAutoOffEditor() {
 }
 
 void UITask::refreshAutoOff() {
-  if (_node_prefs) {
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
-  }
+  _auto_off = millis() + _settings.autoOffDelay() * 1000;
 }
 
 bool UITask::usesNativePixels() const {
@@ -1428,7 +1417,7 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, from.name, text);
   // With the phone connected the message goes there; no preview on the device.
-  if (tapPreviewMessages(_node_prefs) && (!in_chat_ui || isDisplayOff()) && !hasConnection()) {
+  if (_settings.previewMessages() && (!in_chat_ui || isDisplayOff()) && !hasConnection()) {
     openMsgPreview();
   } else {
     _next_refresh = 0;
@@ -1461,7 +1450,7 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
   // With the phone connected the message goes there; no preview on the device.
-  if (tapPreviewMessages(_node_prefs) && (!in_chat_ui || isDisplayOff()) && !hasConnection()) {
+  if (_settings.previewMessages() && (!in_chat_ui || isDisplayOff()) && !hasConnection()) {
     openMsgPreview();
   } else {
     _next_refresh = 0;
@@ -1667,9 +1656,9 @@ void UITask::loop() {
       ((HomeScreen*)home)->pulseChargeBreath(*_display);
       ((HomeScreen*)home)->scheduleNextChargeBreath();
     }
-    if (_node_prefs->ui_auto_off_delay > 0) {
-      if (checkKeepDisplayAwake(_node_prefs, board.isExternalPowered(), hasConnection())) {
-        _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+    if (_settings.autoOffDelay() > 0) {
+      if (_settings.checkKeepDisplayAwake(board.isExternalPowered(), hasConnection())) {
+        _auto_off = millis() + _settings.autoOffDelay() * 1000;
       }
       if (millis() > _auto_off) {
         if (_node_prefs->ui_auto_off_blank &&

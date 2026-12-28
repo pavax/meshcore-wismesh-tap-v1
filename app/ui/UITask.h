@@ -17,6 +17,7 @@
 #include <helpers/ui/AbstractUITask.h>
 #include <helpers/CompanionNodePrefs.h>
   #include "ChatStore.h"
+  #include "TapSettings.h"
 
 #ifdef UI_NO_DISCOVER_SCREEN
   #error "UI_NO_DISCOVER_SCREEN is obsolete - use -D UI_DISCOVER_SCREEN=0 instead"
@@ -53,6 +54,7 @@ class UITask : public AbstractUITask {
   uint32_t _ble_pin;
   unsigned long _next_refresh, _auto_off;
   NodePrefs* _node_prefs;
+  TapSettings _settings;
   char _alert[80];
   unsigned long _alert_expiry;
   int _msgcount;
@@ -116,6 +118,7 @@ public:
   bool sendChatText(const char* text);
   ChatStore& chatStore() { return _chat; }
   NodePrefs* getNodePrefs() const { return _node_prefs; }
+  TapSettings& settings() { return _settings; }
   void showAlert(const char* text, int duration_millis);
   int  getMsgCount() const { return _msgcount; }
   bool hasDisplay() const { return _display != NULL; }

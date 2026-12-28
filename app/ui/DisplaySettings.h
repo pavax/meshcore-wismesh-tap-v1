@@ -3,17 +3,6 @@
 #include "TapUIScreen.h"
 
 class UITask;
-class NodePrefs;
-
-enum KeepDisplayOn : uint8_t {
-  KEEP_DISPLAY_USB = 0,
-  KEEP_DISPLAY_BLE = 1,
-  KEEP_DISPLAY_USB_BLE = 2,
-  KEEP_DISPLAY_NEVER = 3
-};
-
-KeepDisplayOn tapKeepDisplayOn(NodePrefs* prefs);
-bool tapPreviewMessages(NodePrefs* prefs);
 
 class DisplaySettingsScreen : public TapUIScreen {
   UITask* _task;

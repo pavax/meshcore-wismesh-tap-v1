@@ -1,58 +1,16 @@
 #include "DisplaySettings.h"
 #include "UITask.h"
-#include <helpers/CompanionNodePrefs.h>
-#include <helpers/KeyValueStore.h>
+#include "TapSettings.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
-
-static const char* KEY_KEEP_ON = "tap_keep_on";
-static const char* KEY_PREVIEW = "tap_msg_prev";
-static const uint32_t AUTO_OFF_MAX_S = 86400;
 
 static const int SET_TITLE_H = 32;
 static const int SET_ROW_H = 42;
 static const int SET_ROW_Y0 = SET_TITLE_H + 4;
 static const int SET_BTN_H = 28;
 static const int SET_BTN_Y = 240 - SET_BTN_H - 4;
-
-static bool customGet(NodePrefs* prefs, const char* key, char* value, size_t value_sz) {
-  if (!prefs || !value || value_sz < 2) return false;
-  KeyValueStore* custom = prefs->getCustom();
-  if (!custom) return false;
-  // MeshCore writes value[max_len] = 0, so keep one spare byte.
-  if (!custom->getByKey(key, value, value_sz - 1)) return false;
-  return value[0] != 0;
-}
-
-static bool customSet(NodePrefs* prefs, const char* key, const char* value) {
-  if (!prefs || !key || !value) return false;
-  KeyValueStore* custom = prefs->getCustom();
-  return custom && custom->setByKey(key, value);
-}
-
-static void saveNow(UITask* task) {
-  if (task && task->getMesh()) task->getMesh()->savePrefs();
-}
-
-KeepDisplayOn tapKeepDisplayOn(NodePrefs* prefs) {
-  char buf[16];
-  if (!customGet(prefs, KEY_KEEP_ON, buf, sizeof(buf))) return KEEP_DISPLAY_USB;
-  if (strcmp(buf, "ble") == 0) return KEEP_DISPLAY_BLE;
-  if (strcmp(buf, "usb+ble") == 0) return KEEP_DISPLAY_USB_BLE;
-  if (strcmp(buf, "never") == 0) return KEEP_DISPLAY_NEVER;
-  return KEEP_DISPLAY_USB;
-}
-
-static const char* keepDisplayValue(KeepDisplayOn mode) {
-  switch (mode) {
-    case KEEP_DISPLAY_BLE: return "ble";
-    case KEEP_DISPLAY_USB_BLE: return "usb+ble";
-    case KEEP_DISPLAY_NEVER: return "never";
-    default: return "usb";
-  }
-}
 
 static const char* keepDisplayLabel(KeepDisplayOn mode) {
   switch (mode) {
@@ -61,20 +19,6 @@ static const char* keepDisplayLabel(KeepDisplayOn mode) {
     case KEEP_DISPLAY_NEVER: return "NEVER";
     default: return "USB";
   }
-}
-
-static void tapSetKeepDisplayOn(NodePrefs* prefs, KeepDisplayOn mode) {
-  customSet(prefs, KEY_KEEP_ON, keepDisplayValue(mode));
-}
-
-bool tapPreviewMessages(NodePrefs* prefs) {
-  char buf[8];
-  if (!customGet(prefs, KEY_PREVIEW, buf, sizeof(buf))) return true;
-  return strcmp(buf, "0") != 0;
-}
-
-static void tapSetPreviewMessages(NodePrefs* prefs, bool on) {
-  customSet(prefs, KEY_PREVIEW, on ? "1" : "0");
 }
 
 static void drawValueBox(DisplayDriver& display, int right, int y, const char* value) {
@@ -107,7 +51,7 @@ static bool backHit(int16_t x, int16_t y) {
 void DisplaySettingsScreen::open() {}
 
 int DisplaySettingsScreen::render(DisplayDriver& display) {
-  NodePrefs* prefs = _task->getNodePrefs();
+  TapSettings& settings = _task->settings();
   display.setColor(UIColor::title_bkg);
   display.fillRect(0, 0, display.width(), SET_TITLE_H);
   display.setColor(UIColor::title_txt);
@@ -123,22 +67,22 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   rows[0].label = "Auto turn off Display after";
   rows[0].helper = "0 = always on";
   snprintf(rows[0].value, sizeof(rows[0].value), "%lu s",
-           (unsigned long)(prefs ? prefs->ui_auto_off_delay : 0));
+           (unsigned long)settings.autoOffDelay());
 
   rows[1].label = "Keep Display on";
   rows[1].helper = "while power or a phone is connected";
   snprintf(rows[1].value, sizeof(rows[1].value), "%s",
-           keepDisplayLabel(tapKeepDisplayOn(prefs)));
+           keepDisplayLabel(settings.keepDisplayOn()));
 
   rows[2].label = "Preview new Messages";
   rows[2].helper = "";
   snprintf(rows[2].value, sizeof(rows[2].value), "%s",
-           tapPreviewMessages(prefs) ? "On" : "Off");
+           settings.previewMessages() ? "On" : "Off");
 
   rows[3].label = "Show Clock";
   rows[3].helper = "";
   snprintf(rows[3].value, sizeof(rows[3].value), "%s",
-           (prefs && prefs->ui_show_clock) ? "On" : "Off");
+           settings.showClock() ? "On" : "Off");
 
   for (int i = 0; i < 4; i++) {
     const int y = SET_ROW_Y0 + i * SET_ROW_H;
@@ -162,26 +106,22 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
 }
 
 static void applyRow(UITask* task, int row) {
-  NodePrefs* prefs = task ? task->getNodePrefs() : nullptr;
-  if (!task || !prefs) return;
+  if (!task) return;
+  TapSettings& settings = task->settings();
   if (row == 0) {
     task->openAutoOffEditor();
     return;
   }
   if (row == 1) {
-    KeepDisplayOn next = (KeepDisplayOn)((tapKeepDisplayOn(prefs) + 1) % 4);
-    tapSetKeepDisplayOn(prefs, next);
-    saveNow(task);
+    settings.cycleKeepDisplayOn();
     return;
   }
   if (row == 2) {
-    tapSetPreviewMessages(prefs, !tapPreviewMessages(prefs));
-    saveNow(task);
+    settings.togglePreviewMessages();
     return;
   }
   if (row == 3) {
-    prefs->ui_show_clock = prefs->ui_show_clock ? 0 : 1;
-    saveNow(task);
+    settings.toggleShowClock();
   }
 }
 
@@ -229,9 +169,8 @@ static int padKeyAt(int16_t x, int16_t y) {
 }
 
 void AutoOffEditScreen::open() {
-  NodePrefs* prefs = _task->getNodePrefs();
   snprintf(_text, sizeof(_text), "%lu",
-           (unsigned long)(prefs ? prefs->ui_auto_off_delay : 0));
+           (unsigned long)_task->settings().autoOffDelay());
 }
 
 int AutoOffEditScreen::render(DisplayDriver& display) {
@@ -282,16 +221,12 @@ static bool saveAutoOff(UITask* task, const char* text) {
     }
   }
   unsigned long value = strtoul(text, nullptr, 10);
-  if (value > AUTO_OFF_MAX_S) {
+  if (value > 86400) {
     task->showAlert("Max 86400 s", 1000);
     return false;
   }
-  NodePrefs* prefs = task->getNodePrefs();
-  if (prefs) {
-    prefs->ui_auto_off_delay = (uint32_t)value;
-    saveNow(task);
-    task->refreshAutoOff();
-  }
+  if (!task->settings().setAutoOffDelay((uint32_t)value)) return false;
+  task->refreshAutoOff();
   return true;
 }
 
