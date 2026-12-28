@@ -2,7 +2,33 @@
 
 A touch UI for the [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware on the RAK WisMesh TAP V1.
 
-MeshCore is included as an unmodified submodule.
+MeshCore is included as an unmodified submodule. For now this builds the stock MeshCore UI, the touch UI comes next.
+
+## Build
+
+Windows, with my local Docker image `meshcore-tap-pio:local`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
+```
+
+Linux, with PlatformIO installed:
+
+```bash
+scripts/build.sh
+```
+
+Both check out MeshCore, make sure it is unchanged, and put the firmware into `out/`: the `.zip` is for https://flasher.meshcore.io (RAK4631, Custom Firmware), the `.uf2` for the USB drive.
+
+## Update MeshCore
+
+```bash
+git -C external/MeshCore fetch
+git -C external/MeshCore checkout <commit>
+git add external/MeshCore
+```
+
+Never edit files in `external/MeshCore`, the build stops if something changed there.
 
 ## License
 
