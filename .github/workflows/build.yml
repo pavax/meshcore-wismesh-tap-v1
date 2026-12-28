@@ -26,8 +26,11 @@ jobs:
       - run: scripts/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: tap_touch_ble
-          path: |
-            out/tap_touch_ble.zip
-            out/tap_touch_ble.uf2
+          name: tap_touch_ble-zip
+          path: out/tap_touch_ble.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tap_touch_ble-uf2
+          path: out/tap_touch_ble.uf2
           if-no-files-found: error
