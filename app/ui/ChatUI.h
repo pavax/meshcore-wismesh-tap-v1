@@ -1,6 +1,5 @@
 #pragma once
 
-#if defined(UI_HAS_TOUCH) && UI_HAS_TOUCH
 
 #include "ChatStore.h"
 #include "VirtualKeyboard.h"
@@ -60,4 +59,3 @@ public:
   bool handleTap(int16_t lx, int16_t ly) override;
 };
 
-#endif // UI_HAS_TOUCH

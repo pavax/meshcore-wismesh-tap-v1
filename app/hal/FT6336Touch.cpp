@@ -1,4 +1,3 @@
-#ifdef RAK_WISMESHTAP
 
 #include "FT6336Touch.h"
 
@@ -369,4 +368,3 @@ bool FT6336Touch::pollLogical(int16_t& lx, int16_t& ly) {
   return true;
 }
 
-#endif

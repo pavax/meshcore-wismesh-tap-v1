@@ -164,6 +164,11 @@ public:
     bumpList(CHAT_KIND_CHANNEL, nullptr, channel_idx, name, text, ts, !outgoing);
   }
 
+  int unreadIn(uint8_t kind, const uint8_t* pubkey8, uint8_t channel_idx) const {
+    int idx = findListIdx(kind, pubkey8, channel_idx);
+    return idx >= 0 ? _list[idx].unread : 0;
+  }
+
   void clearUnread(uint8_t kind, const uint8_t* pubkey8, uint8_t channel_idx) {
     int idx = findListIdx(kind, pubkey8, channel_idx);
     if (idx >= 0) _list[idx].unread = 0;

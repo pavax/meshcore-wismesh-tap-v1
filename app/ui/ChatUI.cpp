@@ -1,11 +1,9 @@
-#if defined(UI_HAS_TOUCH) && UI_HAS_TOUCH
 
 #include "ChatUI.h"
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
 #include <stdio.h>
 
-#ifdef RAK_WISMESHTAP
 static const int CHAT_TITLE_H = 32;
 static const int CHAT_LIST_ROW_H = 32;
 static const int CHAT_THREAD_ROW_H = 22;
@@ -15,19 +13,9 @@ static const int CHAT_SIDE_R = 272;
 // Bottom buttons stay full width. Height is shorter so the list and thread gain the space.
 static const int CHAT_BTN_H = 28;
 static const int CHAT_BTN_BAND = 34;
-#else
-static const int CHAT_TITLE_H = UI_TITLE_H;
-static const int CHAT_LIST_ROW_H = 12;
-static const int CHAT_THREAD_ROW_H = 11;
-static const int CHAT_LIST_Y0 = UI_TITLE_H + 2;
-#endif
 
 static int chatListBottom(int height) {
-#ifdef RAK_WISMESHTAP
   return height - CHAT_BTN_BAND;
-#else
-  return height;
-#endif
 }
 
 static int chatVisibleRows(int height, int row_h) {
@@ -152,7 +140,6 @@ static int threadBlockHeight(DisplayDriver& display, UITask* task, const ChatMsg
   return CHAT_BUBBLE_PAD + CHAT_META_H + 2 + lines * CHAT_LINE_H + CHAT_BUBBLE_PAD + CHAT_BUBBLE_GAP;
 }
 
-#ifdef RAK_WISMESHTAP
 struct ChatBtn {
   int x, y, w, h;
 };
@@ -204,19 +191,13 @@ static void drawChatBottomButtons(DisplayDriver& display, const char* action_lab
   drawChatBtn(display, back_btn, back_lbl);
   drawChatBtn(display, action_btn, action_lbl);
 }
-#endif
 
 // Right-edge scroll track + thumb (same affordance as Discover/Recent).
 static void drawListScrollCue(DisplayDriver& display, int list_y0, int list_bottom,
                               int scroll, int visible, int count) {
   if (count <= visible || list_bottom <= list_y0 + 4) return;
-#ifdef RAK_WISMESHTAP
   const int track_w = 3;
   const int track_x = display.width() - 5;
-#else
-  const int track_w = 1;
-  const int track_x = display.width() - 2;
-#endif
   const int track_h = list_bottom - list_y0;
   display.setColor(UIColor::secondary_txt);
   display.fillRect(track_x, list_y0, track_w, track_h);
@@ -226,11 +207,7 @@ static void drawListScrollCue(DisplayDriver& display, int list_y0, int list_bott
   if (thumb_h > track_h) thumb_h = track_h;
   int thumb_y = list_y0 + ((track_h - thumb_h) * scroll) / maxs;
   display.setColor(UIColor::primary_txt);
-#ifdef RAK_WISMESHTAP
   display.fillRect(track_x, thumb_y, track_w + 1, thumb_h);
-#else
-  display.fillRect(track_x, thumb_y, 2, thumb_h);
-#endif
 }
 
 // ----- Chats list -----
@@ -257,9 +234,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   display.setCursor(display.width() - display.getTextWidth(tmp) - 6, text_y);
   display.print(tmp);
 
-#ifdef RAK_WISMESHTAP
   drawChatBackButton(display);
-#endif
 
   if (n == 0) {
     display.setColor(UIColor::secondary_txt);
@@ -301,12 +276,8 @@ int ChatsListScreen::render(DisplayDriver& display) {
     }
     char filtered[80];
     display.translateUTF8ToBlocks(filtered, label, sizeof(filtered));
-#ifdef RAK_WISMESHTAP
     display.setTextSize(1);
     const int text_row_y = y + (row_h - 19) / 2;
-#else
-    const int text_row_y = y + ((row_h > 16) ? 3 : 0);
-#endif
     display.drawTextEllipsized(8, text_row_y, display.width() - 16 - scroll_gutter, filtered);
   }
 
@@ -349,7 +320,6 @@ bool ChatsListScreen::handleInput(char c) {
 }
 
 bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
-#ifdef RAK_WISMESHTAP
   ChatBtn back_btn, unused;
   chatBottomButtons(320, 240, back_btn, unused);
   back_btn.x = 8;
@@ -358,7 +328,6 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
     _task->gotoHomeScreen();
     return true;
   }
-#endif
   if (ly < CHAT_TITLE_H) {
     _task->gotoHomeScreen();
     return true;
@@ -367,15 +336,9 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
   int n = store.listCount();
   if (n <= 0) return true;
 
-#ifdef RAK_WISMESHTAP
   if (lx < CHAT_SIDE_L) return handleInput(KEY_PREV);
   if (lx > CHAT_SIDE_R) return handleInput(KEY_NEXT);
   const int screen_h = 240;
-#else
-  if (lx < 20) return handleInput(KEY_PREV);
-  if (lx > 108) return handleInput(KEY_NEXT);
-  const int screen_h = 64;
-#endif
 
   const int row_h = CHAT_LIST_ROW_H;
   const int visible = chatVisibleRows(chatListBottom(screen_h), row_h);
@@ -494,9 +457,7 @@ int ChatThreadScreen::render(DisplayDriver& display) {
   display.translateUTF8ToBlocks(filtered, title, sizeof(filtered));
   display.drawTextEllipsized(4, text_y, display.width() - 8, filtered);
 
-#ifdef RAK_WISMESHTAP
   drawChatBottomButtons(display, "Write");
-#endif
 
   if (n == 0) {
     display.setColor(UIColor::secondary_txt);
@@ -654,7 +615,6 @@ bool ChatThreadScreen::handleInput(char c) {
 }
 
 bool ChatThreadScreen::handleTap(int16_t lx, int16_t ly) {
-#ifdef RAK_WISMESHTAP
   ChatBtn back_btn, write_btn;
   chatBottomButtons(320, 240, back_btn, write_btn);
   if (chatBtnHit(back_btn, lx, ly)) {
@@ -665,24 +625,14 @@ bool ChatThreadScreen::handleTap(int16_t lx, int16_t ly) {
     _task->openChatCompose();
     return true;
   }
-#endif
   if (ly < CHAT_TITLE_H) {
     _task->openChatsList();
     return true;
   }
-#ifdef RAK_WISMESHTAP
   if (ly >= chatListBottom(240)) return true;
   if (lx < CHAT_SIDE_L) return handleInput(KEY_PREV);  // older
   if (lx > CHAT_SIDE_R) return handleInput(KEY_NEXT); // newer
   return true;
-#else
-  if (lx < 24) return handleInput(KEY_PREV);  // older
-  if (lx > 104) return handleInput(KEY_NEXT); // newer
-  if (ly >= 14 && ly <= 55) {
-    _task->openChatCompose();
-    return true;
-  }
-#endif
   return false;
 }
 
@@ -734,4 +684,3 @@ bool ChatComposeScreen::handleTap(int16_t lx, int16_t ly) {
   return finishCompose(_task, _kb, act);
 }
 
-#endif // UI_HAS_TOUCH
