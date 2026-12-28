@@ -19,6 +19,14 @@ static const char* keepDisplayLabel(KeepDisplayOn mode) {
   }
 }
 
+static const char* previewMessagesLabel(PreviewMessages mode) {
+  switch (mode) {
+    case PREVIEW_ALWAYS: return "ALWAYS";
+    case PREVIEW_NEVER: return "NEVER";
+    default: return "NOT CONNECTED";
+  }
+}
+
 static void drawValueBox(DisplayDriver& display, int right, int y, const char* value) {
   display.setTextSize(1);
   const int tw = display.getTextWidth(value);
@@ -59,7 +67,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   struct Row {
     const char* label;
     const char* helper;
-    char value[16];
+    char value[20];
   } rows[4];
 
   rows[0].label = "Auto turn off Display after";
@@ -75,7 +83,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   rows[2].label = "Preview new Messages";
   rows[2].helper = "";
   snprintf(rows[2].value, sizeof(rows[2].value), "%s",
-           settings.previewMessages() ? "On" : "Off");
+           previewMessagesLabel(settings.previewMessages()));
 
   rows[3].label = "Show Clock";
   rows[3].helper = "";
@@ -115,7 +123,7 @@ static void applyRow(UITask* task, int row) {
     return;
   }
   if (row == 2) {
-    settings.togglePreviewMessages();
+    settings.setNextPreviewMessagesOption();
     return;
   }
   if (row == 3) {

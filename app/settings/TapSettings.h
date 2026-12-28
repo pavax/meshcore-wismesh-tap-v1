@@ -12,6 +12,12 @@ enum KeepDisplayOn : uint8_t {
   KEEP_DISPLAY_NEVER = 3
 };
 
+enum PreviewMessages : uint8_t {
+  PREVIEW_ALWAYS = 0,
+  PREVIEW_NOT_CONNECTED = 1,
+  PREVIEW_NEVER = 2
+};
+
 // TAP prefs: read, save, and evaluate display settings.
 class TapSettings {
   NodePrefs* _prefs;
@@ -30,8 +36,9 @@ public:
   void setNextKeepDisplayOnOption();
   bool checkKeepDisplayAwake(bool usb_powered, bool phone_connected) const;
 
-  bool previewMessages() const;
-  void togglePreviewMessages();
+  PreviewMessages previewMessages() const;
+  void setNextPreviewMessagesOption();
+  bool checkShowPreview(bool phone_connected) const;
 
   bool showClock() const;
   void toggleShowClock();

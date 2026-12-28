@@ -77,16 +77,35 @@ bool TapSettings::checkKeepDisplayAwake(bool usb_powered, bool phone_connected) 
   }
 }
 
-bool TapSettings::previewMessages() const {
-  char buf[8];
-  if (!customGet(_prefs, KEY_PREVIEW, buf, sizeof(buf))) return true;
-  return strcmp(buf, "0") != 0;
+static const char* previewMessagesValue(PreviewMessages mode) {
+  switch (mode) {
+    case PREVIEW_ALWAYS: return "always";
+    case PREVIEW_NEVER: return "never";
+    default: return "not_conn";
+  }
 }
 
-void TapSettings::togglePreviewMessages() {
+PreviewMessages TapSettings::previewMessages() const {
+  char buf[16];
+  if (!customGet(_prefs, KEY_PREVIEW, buf, sizeof(buf))) return PREVIEW_NOT_CONNECTED;
+  if (strcmp(buf, "always") == 0) return PREVIEW_ALWAYS;
+  if (strcmp(buf, "never") == 0 || strcmp(buf, "0") == 0) return PREVIEW_NEVER;
+  return PREVIEW_NOT_CONNECTED;
+}
+
+void TapSettings::setNextPreviewMessagesOption() {
   if (!_prefs) return;
-  customSet(_prefs, KEY_PREVIEW, previewMessages() ? "0" : "1");
+  PreviewMessages next = (PreviewMessages)((previewMessages() + 1) % 3);
+  customSet(_prefs, KEY_PREVIEW, previewMessagesValue(next));
   save();
+}
+
+bool TapSettings::checkShowPreview(bool phone_connected) const {
+  switch (previewMessages()) {
+    case PREVIEW_ALWAYS: return true;
+    case PREVIEW_NEVER: return false;
+    default: return !phone_connected;
+  }
 }
 
 bool TapSettings::showClock() const {
