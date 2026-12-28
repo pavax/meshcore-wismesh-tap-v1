@@ -71,7 +71,7 @@ class UITask : public AbstractUITask {
   TapUIScreen* chat_thread;
   TapUIScreen* chat_compose;
   TapUIScreen* display_settings;
-  TapUIScreen* auto_off_edit;
+  TapUIScreen* number_input;
   ChatStore _chat;
   bool _resume_compose = false;  // the message screen covers an unsent text
   TapUIScreen* curr;
@@ -99,7 +99,7 @@ public:
     chat_thread = NULL;
     chat_compose = NULL;
     display_settings = NULL;
-    auto_off_edit = NULL;
+    number_input = NULL;
   }
   void begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* node_prefs, MultiSerialInterface* serial,
              BaseChatMesh* mesh, uint32_t ble_pin, const char* ver, const char* build_date);
@@ -113,6 +113,8 @@ public:
   void openChatThreadFromCompose();
   void openDisplaySettings();
   void openAutoOffEditor();
+  void acceptNumberInput(const char* text);
+  void cancelNumberInput();
   void refreshAutoOff();
   bool usesNativePixels() const;
   bool sendChatText(const char* text);

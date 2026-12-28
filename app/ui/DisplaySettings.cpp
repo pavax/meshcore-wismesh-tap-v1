@@ -2,9 +2,7 @@
 #include "UITask.h"
 #include "TapSettings.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <ctype.h>
 
 static const int SET_TITLE_H = 32;
 static const int SET_ROW_H = 42;
@@ -168,16 +166,16 @@ static int padKeyAt(int16_t x, int16_t y) {
   return row * PAD_COLS + col;
 }
 
-void AutoOffEditScreen::open() {
-  snprintf(_text, sizeof(_text), "%lu",
-           (unsigned long)_task->settings().autoOffDelay());
+void NumberInputScreen::open(const char* seed, const char* header) {
+  snprintf(_text, sizeof(_text), "%s", seed ? seed : "");
+  snprintf(_header, sizeof(_header), "%s", header ? header : "");
 }
 
-int AutoOffEditScreen::render(DisplayDriver& display) {
+int NumberInputScreen::render(DisplayDriver& display) {
   display.setColor(UIColor::title_txt);
   display.setTextSize(1);
   display.setCursor(8, 8);
-  display.print("Seconds (OK=save)");
+  display.print(_header);
   display.drawTextEllipsized(8, 36, display.width() - 16, _text[0] ? _text : "0");
 
   const int cw = PAD_W / PAD_COLS;
@@ -209,28 +207,7 @@ static void appendDigit(char* text, size_t text_sz, char digit) {
   text[n + 1] = 0;
 }
 
-static bool saveAutoOff(UITask* task, const char* text) {
-  if (!text || !text[0]) {
-    task->showAlert("Enter seconds", 1000);
-    return false;
-  }
-  for (const char* p = text; *p; p++) {
-    if (!isdigit((unsigned char)*p)) {
-      task->showAlert("Numbers only", 1000);
-      return false;
-    }
-  }
-  unsigned long value = strtoul(text, nullptr, 10);
-  if (value > 86400) {
-    task->showAlert("Max 86400 s", 1000);
-    return false;
-  }
-  if (!task->settings().setAutoOffDelay((uint32_t)value)) return false;
-  task->refreshAutoOff();
-  return true;
-}
-
-bool AutoOffEditScreen::handleKey(const char* key) {
+bool NumberInputScreen::handleKey(const char* key) {
   if (!key) return false;
   if (strcmp(key, "Del") == 0) {
     size_t n = strlen(_text);
@@ -238,7 +215,7 @@ bool AutoOffEditScreen::handleKey(const char* key) {
     return true;
   }
   if (strcmp(key, "OK") == 0) {
-    if (saveAutoOff(_task, _text)) _task->openDisplaySettings();
+    _task->acceptNumberInput(_text);
     return true;
   }
   if (key[0] >= '0' && key[0] <= '9' && key[1] == 0) {
@@ -248,9 +225,9 @@ bool AutoOffEditScreen::handleKey(const char* key) {
   return false;
 }
 
-bool AutoOffEditScreen::handleInput(char c) {
+bool NumberInputScreen::handleInput(char c) {
   if (c == KEY_CANCEL || c == KEY_HOME) {
-    _task->openDisplaySettings();
+    _task->cancelNumberInput();
     return true;
   }
   if (c == KEY_ENTER || c == KEY_SELECT) {
@@ -259,9 +236,9 @@ bool AutoOffEditScreen::handleInput(char c) {
   return false;
 }
 
-bool AutoOffEditScreen::handleTap(int16_t lx, int16_t ly) {
+bool NumberInputScreen::handleTap(int16_t lx, int16_t ly) {
   if (backHit(lx, ly)) {
-    _task->openDisplaySettings();
+    _task->cancelNumberInput();
     return true;
   }
   const int key = padKeyAt(lx, ly);

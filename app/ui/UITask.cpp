@@ -3,6 +3,8 @@
 #include "target.h"
 #include "GpsCourse.h"
 #include <time.h>
+#include <stdlib.h>
+#include <stdio.h>
 #include <RTClib.h>
 
 #ifndef AUTO_OFF_MILLIS
@@ -1290,7 +1292,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   chat_thread = new ChatThreadScreen(this);
   chat_compose = new ChatComposeScreen(this);
   display_settings = new DisplaySettingsScreen(this);
-  auto_off_edit = new AutoOffEditScreen(this);
+  number_input = new NumberInputScreen(this);
   // FT6336U: lock to one bus; rate-limited poll (no INT — SoftDevice/NFC pin).
   if (!tap_touch.begin(SCREEN_TOUCH_INT, FT6336_I2C_ADDR)) {
     showAlert("Touch not found", 1500);
@@ -1347,11 +1349,37 @@ void UITask::openDisplaySettings() {
 }
 
 void UITask::openAutoOffEditor() {
-  if (auto_off_edit) {
-    ((AutoOffEditScreen*)auto_off_edit)->open();
-    setCurrScreen(auto_off_edit);
-    _next_refresh = 0;
+  if (!number_input) return;
+  char seed[12];
+  snprintf(seed, sizeof(seed), "%lu", (unsigned long)_settings.autoOffDelay());
+  ((NumberInputScreen*)number_input)->open(seed, "Seconds (OK=save)");
+  setCurrScreen(number_input);
+  _next_refresh = 0;
+}
+
+void UITask::acceptNumberInput(const char* text) {
+  if (!text || !text[0]) {
+    showAlert("Enter seconds", 1000);
+    return;
   }
+  for (const char* p = text; *p; p++) {
+    if (*p < '0' || *p > '9') {
+      showAlert("Numbers only", 1000);
+      return;
+    }
+  }
+  unsigned long value = strtoul(text, nullptr, 10);
+  if (value > 86400) {
+    showAlert("Max 86400 s", 1000);
+    return;
+  }
+  if (!_settings.setAutoOffDelay((uint32_t)value)) return;
+  refreshAutoOff();
+  openDisplaySettings();
+}
+
+void UITask::cancelNumberInput() {
+  openDisplaySettings();
 }
 
 void UITask::refreshAutoOff() {
@@ -1360,7 +1388,7 @@ void UITask::refreshAutoOff() {
 
 bool UITask::usesNativePixels() const {
   return curr == chats_list || curr == chat_thread || curr == chat_compose ||
-         curr == name_edit || curr == display_settings || curr == auto_off_edit;
+         curr == name_edit || curr == display_settings || curr == number_input;
 }
 
 bool UITask::sendChatText(const char* text) {
@@ -1412,7 +1440,7 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
   _chat.addDm(from.id.pub_key, from.name, text, sender_timestamp ? sender_timestamp : rtc_clock.getCurrentTime(), false);
   // Stay in thread/compose if already viewing chats
   bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose ||
-                     curr == display_settings || curr == auto_off_edit);
+                     curr == display_settings || curr == number_input);
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, from.name, text);
@@ -1445,7 +1473,7 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
     _chat.addChannel((uint8_t)cidx, channel_details.name, text, rtc_clock.getCurrentTime(), false);
   }
   bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose ||
-                     curr == display_settings || curr == auto_off_edit);
+                     curr == display_settings || curr == number_input);
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
@@ -1473,7 +1501,7 @@ void UITask::onQueueSizeChanged(int msgcount) {
   if (msgcount == 0) {
     // Companion app drained offline queue — don't yank on-device chat UI
     if (curr == chats_list || curr == chat_thread || curr == chat_compose || curr == name_edit ||
-        curr == display_settings || curr == auto_off_edit) {
+        curr == display_settings || curr == number_input) {
       return;
     }
     // Fetched by the phone while the display is off: still show it after the wake.
@@ -1605,7 +1633,7 @@ void UITask::loop() {
       // Vertical drag → scroll lists (never page nav). Keyboard screens keep KEY_UP/DOWN.
       int8_t scroll = tap_touch.consumeScrollDir();
       if (scroll != 0) {
-        const bool keyboard = (curr == chat_compose || curr == name_edit || curr == auto_off_edit);
+        const bool keyboard = (curr == chat_compose || curr == name_edit || curr == number_input);
         if (!keyboard && curr && curr->handleInput(scroll < 0 ? KEY_UP : KEY_DOWN)) {
           _next_refresh = 0;
         }
