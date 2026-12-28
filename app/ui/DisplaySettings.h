@@ -7,9 +7,10 @@ class UITask;
 
 class DisplaySettingsScreen : public TapUIScreen {
   UITask* _task;
+  int _scroll;
 
 public:
-  explicit DisplaySettingsScreen(UITask* task) : _task(task) {}
+  explicit DisplaySettingsScreen(UITask* task) : _task(task), _scroll(0) {}
   void open();
   int render(DisplayDriver& display) override;
   bool handleInput(char c) override;
