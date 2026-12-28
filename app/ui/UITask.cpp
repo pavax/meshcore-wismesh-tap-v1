@@ -1157,7 +1157,12 @@ public:
     display.setCursor(0, 0);
     display.setTextSize(1);
     display.setColor(UIColor::corp_blue);
-    sprintf(tmp, "Unread: %d", num_unread);
+    int pos = 1;
+    if (num_unread > 0) {
+      pos = (head - browse + MAX_UNREAD_MSGS) % MAX_UNREAD_MSGS + 1;
+      if (pos > num_unread) pos = num_unread;
+    }
+    sprintf(tmp, "%d/%d", pos, num_unread);
     display.print(tmp);
 
     auto p = &unread[browse];
