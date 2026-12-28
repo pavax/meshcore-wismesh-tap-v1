@@ -33,11 +33,11 @@ public:
   bool setAutoOffDelay(uint32_t seconds);
 
   KeepDisplayOn keepDisplayOn() const;
-  void setNextKeepDisplayOnOption();
+  void setKeepDisplayOn(KeepDisplayOn mode);
   bool checkKeepDisplayAwake(bool usb_powered, bool phone_connected) const;
 
   PreviewMessages previewMessages() const;
-  void setNextPreviewMessagesOption();
+  void setPreviewMessages(PreviewMessages mode);
   bool checkShowPreview(bool phone_connected) const;
 
   bool showClock() const;

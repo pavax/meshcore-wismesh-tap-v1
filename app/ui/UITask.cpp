@@ -1293,6 +1293,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   chat_compose = new ChatComposeScreen(this);
   display_settings = new DisplaySettingsScreen(this);
   number_input = new NumberInputScreen(this);
+  option_input = new OptionSelectionInputScreen(this);
   // FT6336U: lock to one bus; rate-limited poll (no INT — SoftDevice/NFC pin).
   if (!tap_touch.begin(SCREEN_TOUCH_INT, FT6336_I2C_ADDR)) {
     showAlert("Touch not found", 1500);
@@ -1382,13 +1383,52 @@ void UITask::cancelNumberInput() {
   openDisplaySettings();
 }
 
+static const uint8_t OPTION_INPUT_KEEP = 1;
+static const uint8_t OPTION_INPUT_PREVIEW = 2;
+
+void UITask::openKeepDisplayOnPicker() {
+  if (!option_input) return;
+  static const char* options[] = {"USB", "BLE", "USB+BLE", "NEVER"};
+  _option_input_kind = OPTION_INPUT_KEEP;
+  ((OptionSelectionInputScreen*)option_input)->open(
+      "Keep Display on", options, 4, (uint8_t)_settings.keepDisplayOn());
+  setCurrScreen(option_input);
+  _next_refresh = 0;
+}
+
+void UITask::openPreviewMessagesPicker() {
+  if (!option_input) return;
+  static const char* options[] = {"ALWAYS", "NOT CONNECTED", "NEVER"};
+  _option_input_kind = OPTION_INPUT_PREVIEW;
+  ((OptionSelectionInputScreen*)option_input)->open(
+      "Preview new Messages", options, 3, (uint8_t)_settings.previewMessages());
+  setCurrScreen(option_input);
+  _next_refresh = 0;
+}
+
+void UITask::acceptOptionInput(uint8_t index) {
+  if (_option_input_kind == OPTION_INPUT_KEEP) {
+    _settings.setKeepDisplayOn((KeepDisplayOn)index);
+  } else if (_option_input_kind == OPTION_INPUT_PREVIEW) {
+    _settings.setPreviewMessages((PreviewMessages)index);
+  }
+  _option_input_kind = 0;
+  openDisplaySettings();
+}
+
+void UITask::cancelOptionInput() {
+  _option_input_kind = 0;
+  openDisplaySettings();
+}
+
 void UITask::refreshAutoOff() {
   _auto_off = millis() + _settings.autoOffDelay() * 1000;
 }
 
 bool UITask::usesNativePixels() const {
   return curr == chats_list || curr == chat_thread || curr == chat_compose ||
-         curr == name_edit || curr == display_settings || curr == number_input;
+         curr == name_edit || curr == display_settings || curr == number_input ||
+         curr == option_input;
 }
 
 bool UITask::sendChatText(const char* text) {
@@ -1440,7 +1480,8 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
   _chat.addDm(from.id.pub_key, from.name, text, sender_timestamp ? sender_timestamp : rtc_clock.getCurrentTime(), false);
   // Stay in thread/compose if already viewing chats
   bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose ||
-                     curr == display_settings || curr == number_input);
+                     curr == display_settings || curr == number_input ||
+                     curr == option_input);
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, from.name, text);
@@ -1473,7 +1514,8 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
     _chat.addChannel((uint8_t)cidx, channel_details.name, text, rtc_clock.getCurrentTime(), false);
   }
   bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose ||
-                     curr == display_settings || curr == number_input);
+                     curr == display_settings || curr == number_input ||
+                     curr == option_input);
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
@@ -1501,7 +1543,7 @@ void UITask::onQueueSizeChanged(int msgcount) {
   if (msgcount == 0) {
     // Companion app drained offline queue — don't yank on-device chat UI
     if (curr == chats_list || curr == chat_thread || curr == chat_compose || curr == name_edit ||
-        curr == display_settings || curr == number_input) {
+        curr == display_settings || curr == number_input || curr == option_input) {
       return;
     }
     // Fetched by the phone while the display is off: still show it after the wake.

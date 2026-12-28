@@ -119,11 +119,11 @@ static void applyRow(UITask* task, int row) {
     return;
   }
   if (row == 1) {
-    settings.setNextKeepDisplayOnOption();
+    task->openKeepDisplayOnPicker();
     return;
   }
   if (row == 2) {
-    settings.setNextPreviewMessagesOption();
+    task->openPreviewMessagesPicker();
     return;
   }
   if (row == 3) {
@@ -252,4 +252,74 @@ bool NumberInputScreen::handleTap(int16_t lx, int16_t ly) {
   const int key = padKeyAt(lx, ly);
   if (key < 0) return false;
   return handleKey(PAD_KEYS[key / PAD_COLS][key % PAD_COLS]);
+}
+
+static const int OPT_ROW_H = 40;
+static const int OPT_ROW_Y0 = SET_TITLE_H + 8;
+
+void OptionSelectionInputScreen::open(const char* header, const char* const* options,
+                                      uint8_t count, uint8_t selected) {
+  snprintf(_header, sizeof(_header), "%s", header ? header : "");
+  _count = count > 4 ? 4 : count;
+  for (uint8_t i = 0; i < _count; i++) {
+    _options[i] = options ? options[i] : "";
+  }
+  _sel = selected < _count ? selected : 0;
+}
+
+int OptionSelectionInputScreen::render(DisplayDriver& display) {
+  display.setColor(UIColor::title_bkg);
+  display.fillRect(0, 0, display.width(), SET_TITLE_H);
+  display.setColor(UIColor::title_txt);
+  display.setTextSize(1);
+  display.drawTextCentered(display.width() / 2, 8, _header);
+
+  for (uint8_t i = 0; i < _count; i++) {
+    const int y = OPT_ROW_Y0 + i * OPT_ROW_H;
+    if (i == _sel) {
+      display.setColor(UIColor::primary_txt);
+      display.fillRect(0, y, display.width(), OPT_ROW_H);
+      display.setColor(UIColor::window_bkg);
+    } else {
+      display.setColor(UIColor::primary_txt);
+    }
+    display.setCursor(12, y + (OPT_ROW_H - 16) / 2);
+    display.print(_options[i] ? _options[i] : "");
+  }
+
+  drawSettingsBack(display);
+  return 500;
+}
+
+bool OptionSelectionInputScreen::handleInput(char c) {
+  if (c == KEY_CANCEL || c == KEY_HOME) {
+    _task->cancelOptionInput();
+    return true;
+  }
+  if (c == KEY_UP && _sel > 0) {
+    _sel--;
+    return true;
+  }
+  if (c == KEY_DOWN && _sel + 1 < _count) {
+    _sel++;
+    return true;
+  }
+  if (c == KEY_ENTER || c == KEY_SELECT) {
+    _task->acceptOptionInput(_sel);
+    return true;
+  }
+  return false;
+}
+
+bool OptionSelectionInputScreen::handleTap(int16_t lx, int16_t ly) {
+  if (backHit(lx, ly) || ly < SET_TITLE_H) {
+    _task->cancelOptionInput();
+    return true;
+  }
+  if (ly >= OPT_ROW_Y0 && ly < OPT_ROW_Y0 + _count * OPT_ROW_H) {
+    _sel = (uint8_t)((ly - OPT_ROW_Y0) / OPT_ROW_H);
+    _task->acceptOptionInput(_sel);
+    return true;
+  }
+  return false;
 }

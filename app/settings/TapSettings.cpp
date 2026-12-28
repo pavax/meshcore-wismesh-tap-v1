@@ -61,10 +61,10 @@ KeepDisplayOn TapSettings::keepDisplayOn() const {
   return KEEP_DISPLAY_USB;
 }
 
-void TapSettings::setNextKeepDisplayOnOption() {
+void TapSettings::setKeepDisplayOn(KeepDisplayOn mode) {
   if (!_prefs) return;
-  KeepDisplayOn next = (KeepDisplayOn)((keepDisplayOn() + 1) % 4);
-  customSet(_prefs, KEY_KEEP_ON, keepDisplayValue(next));
+  if (mode > KEEP_DISPLAY_NEVER) mode = KEEP_DISPLAY_USB;
+  customSet(_prefs, KEY_KEEP_ON, keepDisplayValue(mode));
   save();
 }
 
@@ -93,10 +93,10 @@ PreviewMessages TapSettings::previewMessages() const {
   return PREVIEW_NOT_CONNECTED;
 }
 
-void TapSettings::setNextPreviewMessagesOption() {
+void TapSettings::setPreviewMessages(PreviewMessages mode) {
   if (!_prefs) return;
-  PreviewMessages next = (PreviewMessages)((previewMessages() + 1) % 3);
-  customSet(_prefs, KEY_PREVIEW, previewMessagesValue(next));
+  if (mode > PREVIEW_NEVER) mode = PREVIEW_NOT_CONNECTED;
+  customSet(_prefs, KEY_PREVIEW, previewMessagesValue(mode));
   save();
 }
 
