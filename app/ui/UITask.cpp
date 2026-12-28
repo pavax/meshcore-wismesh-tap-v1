@@ -1211,22 +1211,15 @@ public:
       return true;
     }
     if (c == KEY_NEXT || c == KEY_RIGHT) {
-      if (num_unread <= 0) return true;
-      // Drop the preview on screen, then show the newest one left.
-      if (browse != head) {
-        int i = browse;
-        while (i != head) {
-          int n = (i + 1) % MAX_UNREAD_MSGS;
-          unread[i] = unread[n];
-          i = n;
-        }
+      // Button: next older unread message. On the oldest, clear the queue and leave.
+      int pos = (head - browse + MAX_UNREAD_MSGS) % MAX_UNREAD_MSGS + 1;
+      if (pos < num_unread) {
+        browse = (browse + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
+        return true;
       }
-      head = (head + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
-      num_unread--;
+      num_unread = 0;
       browse = head;
-      if (num_unread == 0 && !_task->resumeCompose()) {
-        _task->gotoHomeScreen();
-      }
+      if (!_task->resumeCompose()) _task->gotoHomeScreen();
       return true;
     }
     if (c == KEY_ENTER) {
@@ -1240,7 +1233,7 @@ public:
 
   bool handleTap(int16_t lx, int16_t ly) override {
     (void)lx; (void)ly;
-    // Tap opens chats list (history kept in ChatStore); button NEXT still cycles.
+    // Tap opens chats list (history kept in ChatStore).
     if (!_task->resumeCompose()) _task->openChatsList();
     return true;
   }
