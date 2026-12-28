@@ -1,2 +1,9 @@
-# meshcore-wismesh-tap-v1
-Touch UI for the RAK WisMesh TAP V1, built on MeshCore
+# MeshCore touch UI for the RAK WisMesh TAP V1
+
+A touch UI for the [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware on the RAK WisMesh TAP V1.
+
+MeshCore is included as an unmodified submodule.
+
+## License
+
+MIT, see [LICENSE](LICENSE). MeshCore is also MIT, see [LICENSES/MeshCore.txt](LICENSES/MeshCore.txt).
