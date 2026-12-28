@@ -1153,7 +1153,7 @@ public:
   }
 
   int render(DisplayDriver& display) override {
-    char tmp[16];
+    char tmp[24];
     display.setCursor(0, 0);
     display.setTextSize(1);
     display.setColor(UIColor::corp_blue);
@@ -1162,7 +1162,7 @@ public:
       pos = (head - browse + MAX_UNREAD_MSGS) % MAX_UNREAD_MSGS + 1;
       if (pos > num_unread) pos = num_unread;
     }
-    sprintf(tmp, "%d/%d", pos, num_unread);
+    snprintf(tmp, sizeof(tmp), "Unread Msg: %d/%d", pos, num_unread);
     display.print(tmp);
 
     auto p = &unread[browse];
