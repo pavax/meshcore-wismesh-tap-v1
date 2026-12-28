@@ -15,6 +15,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/packages
+            ~/.platformio/platforms
+          key: build-${{ runner.os }}-${{ hashFiles('envs/tap-touch.ini', 'external/MeshCore/platformio.ini', 'external/MeshCore/variants/rak_wismesh_tap/platformio.ini') }}
       - run: pip install platformio
       - run: scripts/build.sh
       - uses: actions/upload-artifact@v4
