@@ -3,6 +3,8 @@
 #include "target.h"
 #include "GpsCourse.h"
 #include <time.h>
+#include <stdlib.h>
+#include <stdio.h>
 #include <RTClib.h>
 
 #ifndef AUTO_OFF_MILLIS
@@ -31,6 +33,9 @@
   #include "FT6336Touch.h"
   #include "VirtualKeyboard.h"
   #include "ChatUI.h"
+  #include "DisplaySettings.h"
+  #include "NumberInputScreen.h"
+  #include "OptionSelectionInput.h"
   static FT6336Touch tap_touch;
 
 // Copied from simple_repeater
@@ -136,6 +141,7 @@ class HomeScreen : public TapUIScreen {
     ADVERT,
     GPS,
     DISCOVERY,
+    DISPLAY_PAGE,
     SHUTDOWN,
     Count    // keep as last
   };
@@ -437,6 +443,7 @@ public:
       case HomePage::ADVERT: return "Advert";
       case HomePage::GPS: return "GPS";
       case HomePage::DISCOVERY: return "Discover";
+      case HomePage::DISPLAY_PAGE: return "Display";
       case HomePage::SHUTDOWN: return "Hibernate";
       default: return "";
     }
@@ -554,7 +561,7 @@ public:
 
       char time_str[8] = "--:--";
       char date_str[12] = "";
-      if (_node_prefs->ui_show_clock) {
+      if (_task->settings().showClock()) {
         if (rtc_valid) {
           uint32_t local_now = (uint32_t)((int64_t)raw_now + (int64_t)(_node_prefs->tz_offset * 3600.0f));
           DateTime dt (local_now);
@@ -569,7 +576,7 @@ public:
         }
       }
 
-      if (_node_prefs->ui_show_clock && compact_screen) {
+      if (_task->settings().showClock() && compact_screen) {
         display.setColor(UIColor::primary_txt);
         display.setTextSize(1);
         snprintf(tmp, sizeof(tmp), "MSG:%d", _task->getMsgCount());
@@ -620,7 +627,7 @@ public:
         display.setTextSize(2);
         sprintf(tmp, "MSG: %d", _task->getMsgCount());
         display.drawTextCentered(display.width() / 2, 22, tmp);
-        if (_node_prefs->ui_show_clock) {
+        if (_task->settings().showClock()) {
           display.setTextSize(3);
           display.drawTextCentered(display.width() / 2, 60, time_str);
           display.setTextSize(1);
@@ -629,14 +636,14 @@ public:
         if (_task->hasConnection()) {
           display.setColor(UIColor::primary_txt);
           display.setTextSize(1);
-          if (_node_prefs->ui_show_clock)
+          if (_task->settings().showClock())
             display.drawTextCentered(display.width() / 2, 110, "< Connected >");
           else
             display.drawTextCentered(display.width() / 2, 43, "< Connected >");
         } else if (_task->getBLEPin() != 0) { // BT pin
           display.setColor(UIColor::primary_txt);
           sprintf(tmp, "Pin:%lu", (unsigned long)_task->getBLEPin());
-          if (_node_prefs->ui_show_clock) {
+          if (_task->settings().showClock()) {
             display.setTextSize(1);
             display.drawTextCentered(display.width() / 2, 110, tmp);
           } else {
@@ -869,6 +876,12 @@ public:
         display.setColor(UIColor::title_txt);
         drawAktionButton(display, HINT_DISCOVER);
       }
+    } else if (_page == HomePage::DISPLAY_PAGE) {
+      display.setTextSize(1);
+      display.setColor(UIColor::primary_txt);
+      display.drawTextCentered(display.width() / 2, 28, "Display settings");
+      display.setColor(UIColor::title_txt);
+      drawAktionButton(display, HINT_OPEN);
     } else if (_page == HomePage::SHUTDOWN) {
       display.setColor(UIColor::corp_blue);
       display.setTextSize(1);
@@ -933,6 +946,10 @@ public:
     }
     if (c == KEY_ENTER && _page == HomePage::CHATS) {
       _task->openChatsList();
+      return true;
+    }
+    if (c == KEY_ENTER && _page == HomePage::DISPLAY_PAGE) {
+      _task->openDisplaySettings();
       return true;
     }
     if (c == KEY_ENTER && _page == HomePage::BLUETOOTH) {
@@ -1026,6 +1043,7 @@ public:
     if (_page == HomePage::BLUETOOTH) return false;
     if (_page == HomePage::ADVERT) return false;
     if (_page == HomePage::CHATS) return false;
+    if (_page == HomePage::DISPLAY_PAGE) return false;
     if (_page == HomePage::DISCOVERY) return false;
 
     if (_page == HomePage::SHUTDOWN) {
@@ -1255,7 +1273,8 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
 #endif
 
   _node_prefs = node_prefs;
-  _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+  _settings.begin(node_prefs, mesh);
+  _auto_off = millis() + _settings.autoOffDelay() * 1000;
   _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
 
   if (_display != NULL) {
@@ -1274,6 +1293,9 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   chats_list = new ChatsListScreen(this);
   chat_thread = new ChatThreadScreen(this);
   chat_compose = new ChatComposeScreen(this);
+  display_settings = new DisplaySettingsScreen(this);
+  number_input = new NumberInputScreen(this);
+  option_input = new OptionSelectionInput(this);
   // FT6336U: lock to one bus; rate-limited poll (no INT — SoftDevice/NFC pin).
   if (!tap_touch.begin(SCREEN_TOUCH_INT, FT6336_I2C_ADDR)) {
     showAlert("Touch not found", 1500);
@@ -1319,6 +1341,85 @@ void UITask::openChatThreadFromCompose() {
     setCurrScreen(chat_thread);
     _next_refresh = 0;
   }
+}
+
+void UITask::openDisplaySettings() {
+  if (display_settings) {
+    ((DisplaySettingsScreen*)display_settings)->open();
+    setCurrScreen(display_settings);
+    _next_refresh = 0;
+  }
+}
+
+void UITask::openAutoOffEditor() {
+  if (!number_input) return;
+  char seed[12];
+  snprintf(seed, sizeof(seed), "%lu", (unsigned long)_settings.autoOffDelay());
+  ((NumberInputScreen*)number_input)->open(seed, "Seconds (OK=save)");
+  setCurrScreen(number_input);
+  _next_refresh = 0;
+}
+
+void UITask::acceptNumberInput(const char* text) {
+  const char* error = nullptr;
+  if (!_settings.setAutoOffDelayText(text, &error)) {
+    if (error) showAlert(error, 1000);
+    return;
+  }
+  refreshAutoOff();
+  openDisplaySettings();
+}
+
+void UITask::cancelNumberInput() {
+  openDisplaySettings();
+}
+
+static const uint8_t OPTION_INPUT_KEEP = 1;
+static const uint8_t OPTION_INPUT_PREVIEW = 2;
+
+void UITask::openKeepDisplayOnPicker() {
+  if (!option_input) return;
+  static const char* options[] = {"USB", "BLE", "USB+BLE", "NEVER"};
+  _option_input_kind = OPTION_INPUT_KEEP;
+  ((OptionSelectionInput*)option_input)->open(
+      "Keep Display on", options, 4, (uint8_t)_settings.keepDisplayOn());
+  setCurrScreen(option_input);
+  _next_refresh = 0;
+}
+
+void UITask::openPreviewMessagesPicker() {
+  if (!option_input) return;
+  static const char* options[] = {"ALWAYS", "NOT CONNECTED", "NEVER"};
+  _option_input_kind = OPTION_INPUT_PREVIEW;
+  ((OptionSelectionInput*)option_input)->open(
+      "Preview Messages", options, 3, (uint8_t)_settings.previewMessages());
+  setCurrScreen(option_input);
+  _next_refresh = 0;
+}
+
+void UITask::acceptOptionInput(uint8_t index) {
+  if (_option_input_kind == OPTION_INPUT_KEEP) {
+    _settings.setKeepDisplayOn((KeepDisplayOn)index);
+  } else if (_option_input_kind == OPTION_INPUT_PREVIEW) {
+    _settings.setPreviewMessages((PreviewMessages)index);
+  }
+  _option_input_kind = 0;
+  openDisplaySettings();
+}
+
+void UITask::cancelOptionInput() {
+  _option_input_kind = 0;
+  openDisplaySettings();
+}
+
+void UITask::refreshAutoOff() {
+  _auto_off = millis() + _settings.autoOffDelay() * 1000;
+}
+
+bool UITask::usesNativePixels() const {
+  return curr == chats_list || curr == chat_thread || curr == chat_compose ||
+         curr == name_edit || curr == display_settings || curr == number_input ||
+         curr == option_input;
 }
 
 bool UITask::sendChatText(const char* text) {
@@ -1369,12 +1470,14 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
 
   _chat.addDm(from.id.pub_key, from.name, text, sender_timestamp ? sender_timestamp : rtc_clock.getCurrentTime(), false);
   // Stay in thread/compose if already viewing chats
-  bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose);
+  bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose ||
+                     curr == display_settings || curr == number_input ||
+                     curr == option_input);
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, from.name, text);
   // With the phone connected the message goes there; no preview on the device.
-  if ((!in_chat_ui || isDisplayOff()) && !hasConnection()) {
+  if (_settings.checkShowPreview(hasConnection()) && (!in_chat_ui || isDisplayOff())) {
     openMsgPreview();
   } else {
     _next_refresh = 0;
@@ -1382,7 +1485,7 @@ void UITask::onMessageRecv(mesh::Packet *pkt, const ContactInfo &from, uint8_t t
 
   if (_display != NULL) {
     if (_display->isOn()) {
-      _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
+      _auto_off = millis() + _settings.autoOffDelay() * 1000;  // extend the auto-off timer
       _next_refresh = 100;  // trigger refresh
       if (_node_prefs->ui_backlight_on_msgs) {
         _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
@@ -1401,12 +1504,14 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
     if (cidx < 0) cidx = 0;
     _chat.addChannel((uint8_t)cidx, channel_details.name, text, rtc_clock.getCurrentTime(), false);
   }
-  bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose);
+  bool in_chat_ui = (curr == chats_list || curr == chat_thread || curr == chat_compose ||
+                     curr == display_settings || curr == number_input ||
+                     curr == option_input);
 
   uint8_t path_count = pkt->isRouteFlood() ? pkt->getPathHashCount() : 0xFF;
   ((MsgPreviewScreen *) msg_preview)->addPreview(path_count, channel_details.name, text);
   // With the phone connected the message goes there; no preview on the device.
-  if ((!in_chat_ui || isDisplayOff()) && !hasConnection()) {
+  if (_settings.checkShowPreview(hasConnection()) && (!in_chat_ui || isDisplayOff())) {
     openMsgPreview();
   } else {
     _next_refresh = 0;
@@ -1414,7 +1519,7 @@ void UITask::onChannelMessageRecv(mesh::Packet *pkt, ChannelDetails& channel_det
 
   if (_display != NULL) {
     if (_display->isOn()) {
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;  // extend the auto-off timer
+    _auto_off = millis() + _settings.autoOffDelay() * 1000;  // extend the auto-off timer
     _next_refresh = 100;  // trigger refresh
     }
   }
@@ -1428,7 +1533,8 @@ void UITask::onQueueSizeChanged(int msgcount) {
   _msgcount = msgcount;
   if (msgcount == 0) {
     // Companion app drained offline queue — don't yank on-device chat UI
-    if (curr == chats_list || curr == chat_thread || curr == chat_compose || curr == name_edit) {
+    if (curr == chats_list || curr == chat_thread || curr == chat_compose || curr == name_edit ||
+        curr == display_settings || curr == number_input || curr == option_input) {
       return;
     }
     // Fetched by the phone while the display is off: still show it after the wake.
@@ -1552,16 +1658,15 @@ void UITask::loop() {
     // Always poll (retryIfNeeded inside). Do not gate on isReady — begin can race the rail.
     int16_t lx, ly;
     // Chat list/thread/keyboard (and name edit) use native 320×240 pixels.
-    const bool native_ui = (curr == chats_list || curr == chat_thread ||
-                            curr == chat_compose || curr == name_edit);
+    const bool native_ui = usesNativePixels();
     const bool tapped = native_ui ? tap_touch.pollPhysical(lx, ly)
                                   : tap_touch.pollLogical(lx, ly);
     if (tapped) {
-      _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+      _auto_off = millis() + _settings.autoOffDelay() * 1000;
       // Vertical drag → scroll lists (never page nav). Keyboard screens keep KEY_UP/DOWN.
       int8_t scroll = tap_touch.consumeScrollDir();
       if (scroll != 0) {
-        const bool keyboard = (curr == chat_compose || curr == name_edit);
+        const bool keyboard = (curr == chat_compose || curr == name_edit || curr == number_input);
         if (!keyboard && curr && curr->handleInput(scroll < 0 ? KEY_UP : KEY_DOWN)) {
           _next_refresh = 0;
         }
@@ -1573,7 +1678,7 @@ void UITask::loop() {
 
   if (c != 0 && curr) {
     curr->handleInput(c);
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;   // extend auto-off timer
+    _auto_off = millis() + _settings.autoOffDelay() * 1000;   // extend auto-off timer
     _next_refresh = 100;  // trigger refresh
   }
 
@@ -1584,8 +1689,7 @@ void UITask::loop() {
 
   if (_display != NULL && _display->isOn()) {
     if (millis() >= _next_refresh && curr) {
-      const bool native_ui = (curr == chats_list || curr == chat_thread ||
-                              curr == chat_compose || curr == name_edit);
+      const bool native_ui = usesNativePixels();
       tapDisp(_display)->setNativePixels(native_ui);
       _display->startFrame();
       int delay_millis = curr->render(*_display);
@@ -1613,16 +1717,10 @@ void UITask::loop() {
       ((HomeScreen*)home)->pulseChargeBreath(*_display);
       ((HomeScreen*)home)->scheduleNextChargeBreath();
     }
-    if (_node_prefs->ui_auto_off_delay > 0) {
-#ifdef KEEP_DISPLAY_ON_USB
-      // Opt-in: refresh the auto-off deadline while externally powered, so the
-      // timer counts from the moment external power is removed. Off by default
-      // because OLED panels burn in quickly; only enable for LCD targets or
-      // where the display is replaceable.
-      if (board.isExternalPowered()) {
-        _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
+    if (_settings.autoOffDelay() > 0) {
+      if (_settings.checkKeepDisplayAwake(board.isExternalPowered(), hasConnection())) {
+        _auto_off = millis() + _settings.autoOffDelay() * 1000;
       }
-#endif
       if (millis() > _auto_off) {
         if (_node_prefs->ui_auto_off_blank &&
               !(_node_prefs->ui_auto_off_keep_msgs 
@@ -1645,7 +1743,7 @@ char UITask::checkDisplayOn(char c) {
       _display->turnOn(_node_prefs->ui_max_partial);   // turn display on and consume event
       c = 0;
     }
-    _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;   // extend auto-off timer
+    _auto_off = millis() + _settings.autoOffDelay() * 1000;   // extend auto-off timer
     if (_node_prefs->ui_backlight_on_keys) {
       _backlight_off = millis() + _node_prefs->ui_backlight_delay * 1000;
     }

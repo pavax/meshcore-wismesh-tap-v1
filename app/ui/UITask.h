@@ -17,6 +17,7 @@
 #include <helpers/ui/AbstractUITask.h>
 #include <helpers/CompanionNodePrefs.h>
   #include "ChatStore.h"
+  #include "TapSettings.h"
 
 #ifdef UI_NO_DISCOVER_SCREEN
   #error "UI_NO_DISCOVER_SCREEN is obsolete - use -D UI_DISCOVER_SCREEN=0 instead"
@@ -53,6 +54,7 @@ class UITask : public AbstractUITask {
   uint32_t _ble_pin;
   unsigned long _next_refresh, _auto_off;
   NodePrefs* _node_prefs;
+  TapSettings _settings;
   char _alert[80];
   unsigned long _alert_expiry;
   int _msgcount;
@@ -68,6 +70,10 @@ class UITask : public AbstractUITask {
   TapUIScreen* chats_list;
   TapUIScreen* chat_thread;
   TapUIScreen* chat_compose;
+  TapUIScreen* display_settings;
+  TapUIScreen* number_input;
+  TapUIScreen* option_input;
+  uint8_t _option_input_kind;
   ChatStore _chat;
   bool _resume_compose = false;  // the message screen covers an unsent text
   TapUIScreen* curr;
@@ -94,6 +100,10 @@ public:
     chats_list = NULL;
     chat_thread = NULL;
     chat_compose = NULL;
+    display_settings = NULL;
+    number_input = NULL;
+    option_input = NULL;
+    _option_input_kind = 0;
   }
   void begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* node_prefs, MultiSerialInterface* serial,
              BaseChatMesh* mesh, uint32_t ble_pin, const char* ver, const char* build_date);
@@ -105,9 +115,20 @@ public:
   void openChatThread(uint8_t kind, const uint8_t* pubkey8, uint8_t channel_idx, const char* name);
   void openChatCompose();
   void openChatThreadFromCompose();
+  void openDisplaySettings();
+  void openAutoOffEditor();
+  void acceptNumberInput(const char* text);
+  void cancelNumberInput();
+  void openKeepDisplayOnPicker();
+  void openPreviewMessagesPicker();
+  void acceptOptionInput(uint8_t index);
+  void cancelOptionInput();
+  void refreshAutoOff();
+  bool usesNativePixels() const;
   bool sendChatText(const char* text);
   ChatStore& chatStore() { return _chat; }
   NodePrefs* getNodePrefs() const { return _node_prefs; }
+  TapSettings& settings() { return _settings; }
   void showAlert(const char* text, int duration_millis);
   int  getMsgCount() const { return _msgcount; }
   bool hasDisplay() const { return _display != NULL; }
