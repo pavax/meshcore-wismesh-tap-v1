@@ -24,10 +24,11 @@ jobs:
           key: build-${{ runner.os }}-${{ hashFiles('envs/tap-touch.ini', 'external/MeshCore/platformio.ini', 'external/MeshCore/variants/rak_wismesh_tap/platformio.ini') }}
       - run: pip install platformio
       - run: scripts/build.sh
+      - run: mkdir -p out/firmware && unzip -q out/tap_touch_ble.zip -d out/firmware
       - uses: actions/upload-artifact@v4
         with:
           name: tap_touch_ble-zip
-          path: out/tap_touch_ble.zip
+          path: out/firmware/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
