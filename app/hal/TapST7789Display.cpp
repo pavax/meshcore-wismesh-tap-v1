@@ -146,7 +146,7 @@ void TapST7789Display::turnOn() {
 
 void TapST7789Display::turnOff() {
   // Soft off: black frame + backlight off. Keep PIN_3V3_EN (WB_IO2) HIGH so the
-  // FT6336 / shared rail stay up for touch-wake and GPS soft-off safety.
+  // touch controller and the GPS on the same rail stay powered.
   // Hibernate hard-kills the rail later in RAK4631Board::shutdownPeripherals().
   display.clear();
   display.display();

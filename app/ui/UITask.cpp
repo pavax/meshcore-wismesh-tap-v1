@@ -2148,8 +2148,11 @@ void UITask::loop() {
   }
 #endif
 #if UI_HAS_TOUCH
-  // Always poll (retryIfNeeded inside). Do not gate on isReady — begin can race the rail.
-  if (c == 0 && _display != NULL) {
+  // With the display off only the button wakes: a touch can come from carrying the node.
+  if (_display != NULL && !_display->isOn()) {
+    tap_touch.ignoreUntilRelease();
+  } else if (c == 0 && _display != NULL) {
+    // Always poll (retryIfNeeded inside). Do not gate on isReady — begin can race the rail.
     int16_t lx, ly;
 #ifdef RAK_WISMESHTAP
     // Chat list/thread/keyboard (and name edit) use native 320×240 pixels.
@@ -2161,10 +2164,6 @@ void UITask::loop() {
     const bool tapped = tap_touch.pollLogical(lx, ly);
 #endif
     if (tapped) {
-      if (!_display->isOn()) {
-        _display->turnOn(_node_prefs->ui_max_partial);
-        _next_refresh = 0;
-      }
       _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
       // Vertical drag → scroll lists (never page nav). Keyboard screens keep KEY_UP/DOWN.
       int8_t scroll = tap_touch.consumeScrollDir();
@@ -2353,8 +2352,7 @@ char UITask::handleLongPress(char c) {
 
 char UITask::handleDoubleClick(char c) {
   MESH_DEBUG_PRINTLN("UITask: double-click triggered");
-  checkDisplayOn(c);
-  return c;
+  return checkDisplayOn(c);
 }
 
 char UITask::handleTripleClick(char c) {

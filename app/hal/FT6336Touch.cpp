@@ -197,6 +197,12 @@ void FT6336Touch::toLandscape(uint16_t rx, uint16_t ry, int16_t& x, int16_t& y) 
   if (y > 239) y = 239;
 }
 
+void FT6336Touch::ignoreUntilRelease() {
+  _tracking = false;
+  _last_scroll_dir = 0;
+  _release_reads = 3;  // a bad read also looks empty, so one is not enough
+}
+
 bool FT6336Touch::pollPhysical(int16_t& x, int16_t& y) {
   uint32_t now = millis();
 
@@ -215,6 +221,11 @@ bool FT6336Touch::pollPhysical(int16_t& x, int16_t& y) {
     _ok = false;
     _tracking = false;
     _next_retry_ms = now + 1000;
+    return false;
+  }
+
+  if (_release_reads > 0) {
+    _release_reads = (n == 0) ? _release_reads - 1 : 3;
     return false;
   }
 

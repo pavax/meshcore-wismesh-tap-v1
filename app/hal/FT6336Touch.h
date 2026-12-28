@@ -18,6 +18,8 @@ public:
   bool begin(uint8_t int_pin = 10, uint8_t addr = 0x38);
   bool pollPhysical(int16_t& x, int16_t& y);
   bool pollLogical(int16_t& lx, int16_t& ly);
+  // Drops the current gesture and reports nothing until the finger has left the panel.
+  void ignoreUntilRelease();
   bool isReady() const { return _ok; }
   uint8_t busId() const { return _bus_id; }
   // Hold duration of the last emitted tap (ms) — UI can require longer for center/activate.
@@ -53,6 +55,7 @@ private:
   uint32_t _last_emit_ms = 0;
   uint16_t _last_hold_ms = 0;
   int8_t _last_scroll_dir = 0;
+  uint8_t _release_reads = 0;  // empty reads still needed before touch counts again
   uint32_t _next_poll_ms = 0;
   uint32_t _next_retry_ms = 0;
 
