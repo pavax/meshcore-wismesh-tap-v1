@@ -41,7 +41,7 @@
 #include "icons.h"
 
 // True when USB power or a phone connection should hold the display on.
-static bool keepDisplayOn(NodePrefs* prefs, bool usb_powered, bool phone_connected) {
+static bool checkKeepDisplayAwake(NodePrefs* prefs, bool usb_powered, bool phone_connected) {
   switch (tapKeepDisplayOn(prefs)) {
     case KEEP_DISPLAY_BLE: return phone_connected;
     case KEEP_DISPLAY_USB_BLE: return usb_powered || phone_connected;
@@ -1668,7 +1668,7 @@ void UITask::loop() {
       ((HomeScreen*)home)->scheduleNextChargeBreath();
     }
     if (_node_prefs->ui_auto_off_delay > 0) {
-      if (keepDisplayOn(_node_prefs, board.isExternalPowered(), hasConnection())) {
+      if (checkKeepDisplayAwake(_node_prefs, board.isExternalPowered(), hasConnection())) {
         _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
       }
       if (millis() > _auto_off) {
