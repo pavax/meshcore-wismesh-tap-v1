@@ -2,7 +2,7 @@
 
 A touch UI for the [MeshCore](https://github.com/meshcore-dev/MeshCore) companion firmware on the RAK WisMesh TAP V1.
 
-MeshCore is included as an unmodified submodule. For now this builds the stock MeshCore UI, the touch UI comes next.
+MeshCore is included as an unmodified submodule. The touch UI, the display driver and the touch driver are in `app/`.
 
 ## Build
 
