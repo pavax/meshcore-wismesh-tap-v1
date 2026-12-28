@@ -14,7 +14,6 @@ enum KeepDisplayOn : uint8_t {
 
 KeepDisplayOn tapKeepDisplayOn(NodePrefs* prefs);
 bool tapPreviewMessages(NodePrefs* prefs);
-bool tapKeepDisplayAwake(NodePrefs* prefs, bool usb_powered, bool phone_connected);
 
 class DisplaySettingsScreen : public TapUIScreen {
   UITask* _task;

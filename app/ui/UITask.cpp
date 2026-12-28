@@ -40,6 +40,16 @@
 
 #include "icons.h"
 
+// True when USB power or a phone connection should hold the display on.
+static bool keepDisplayOn(NodePrefs* prefs, bool usb_powered, bool phone_connected) {
+  switch (tapKeepDisplayOn(prefs)) {
+    case KEEP_DISPLAY_BLE: return phone_connected;
+    case KEEP_DISPLAY_USB_BLE: return usb_powered || phone_connected;
+    case KEEP_DISPLAY_NEVER: return false;
+    default: return usb_powered;
+  }
+}
+
 class SplashScreen : public TapUIScreen {
   UITask* _task;
   unsigned long dismiss_after;
@@ -1658,7 +1668,7 @@ void UITask::loop() {
       ((HomeScreen*)home)->scheduleNextChargeBreath();
     }
     if (_node_prefs->ui_auto_off_delay > 0) {
-      if (tapKeepDisplayAwake(_node_prefs, board.isExternalPowered(), hasConnection())) {
+      if (keepDisplayOn(_node_prefs, board.isExternalPowered(), hasConnection())) {
         _auto_off = millis() + _node_prefs->ui_auto_off_delay * 1000;
       }
       if (millis() > _auto_off) {

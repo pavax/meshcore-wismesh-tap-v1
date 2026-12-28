@@ -77,15 +77,6 @@ static void tapSetPreviewMessages(NodePrefs* prefs, bool on) {
   customSet(prefs, KEY_PREVIEW, on ? "1" : "0");
 }
 
-bool tapKeepDisplayAwake(NodePrefs* prefs, bool usb_powered, bool phone_connected) {
-  switch (tapKeepDisplayOn(prefs)) {
-    case KEEP_DISPLAY_BLE: return phone_connected;
-    case KEEP_DISPLAY_USB_BLE: return usb_powered || phone_connected;
-    case KEEP_DISPLAY_NEVER: return false;
-    default: return usb_powered;
-  }
-}
-
 static void drawValueBox(DisplayDriver& display, int right, int y, const char* value) {
   display.setTextSize(1);
   const int tw = display.getTextWidth(value);
