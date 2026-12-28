@@ -1124,7 +1124,12 @@ class MsgPreviewScreen : public TapUIScreen {
   #define MAX_UNREAD_MSGS   32
   int num_unread;
   int head = MAX_UNREAD_MSGS - 1; // index of latest unread message
+  int browse = MAX_UNREAD_MSGS - 1; // index of the preview on screen
   MsgEntry unread[MAX_UNREAD_MSGS];
+
+  int oldestIndex() const {
+    return (head + MAX_UNREAD_MSGS - num_unread + 1) % MAX_UNREAD_MSGS;
+  }
 
 public:
   MsgPreviewScreen(UITask* task, mesh::RTCClock* rtc) : _task(task), _rtc(rtc) { num_unread = 0; }
@@ -1135,6 +1140,7 @@ public:
   void addPreview(uint8_t path_count, const char* from_name, const char* msg) {
     head = (head + 1) % MAX_UNREAD_MSGS;
     if (num_unread < MAX_UNREAD_MSGS) num_unread++;
+    browse = head;
 
     auto p = &unread[head];
     p->timestamp = _rtc->getCurrentTime();
@@ -1154,7 +1160,7 @@ public:
     sprintf(tmp, "Unread: %d", num_unread);
     display.print(tmp);
 
-    auto p = &unread[head];
+    auto p = &unread[browse];
 
     int secs = _rtc->getCurrentTime() - p->timestamp;
     if (secs < 60) {
@@ -1186,20 +1192,33 @@ public:
 
   bool handleInput(char c) override {
     if (c == KEY_UP) {
-      if (num_unread > 1) {
-        head = (head + 1) % MAX_UNREAD_MSGS;
+      // Newer unread message. Stay on the newest.
+      if (num_unread > 1 && browse != head) {
+        browse = (browse + 1) % MAX_UNREAD_MSGS;
       }
       return true;
     }
     if (c == KEY_DOWN) {
-      if (num_unread > 1) {
-        head = (head + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
+      // Older unread message. Stay on the oldest.
+      if (num_unread > 1 && browse != oldestIndex()) {
+        browse = (browse + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
       }
       return true;
     }
     if (c == KEY_NEXT || c == KEY_RIGHT) {
+      if (num_unread <= 0) return true;
+      // Drop the preview on screen, then show the newest one left.
+      if (browse != head) {
+        int i = browse;
+        while (i != head) {
+          int n = (i + 1) % MAX_UNREAD_MSGS;
+          unread[i] = unread[n];
+          i = n;
+        }
+      }
       head = (head + MAX_UNREAD_MSGS - 1) % MAX_UNREAD_MSGS;
       num_unread--;
+      browse = head;
       if (num_unread == 0 && !_task->resumeCompose()) {
         _task->gotoHomeScreen();
       }
@@ -1207,6 +1226,7 @@ public:
     }
     if (c == KEY_ENTER) {
       num_unread = 0;  // clear unread queue
+      browse = head;
       if (!_task->resumeCompose()) _task->gotoHomeScreen();
       return true;
     }
