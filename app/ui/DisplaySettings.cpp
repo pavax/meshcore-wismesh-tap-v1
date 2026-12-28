@@ -104,7 +104,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   snprintf(rows[1].value, sizeof(rows[1].value), "%s",
            keepDisplayLabel(settings.keepDisplayOn()));
 
-  rows[2].label = "Preview new Messages";
+  rows[2].label = "Preview Messages";
   rows[2].helper = "";
   snprintf(rows[2].value, sizeof(rows[2].value), "%s",
            previewMessagesLabel(settings.previewMessages()));

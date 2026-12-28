@@ -1403,7 +1403,7 @@ void UITask::openPreviewMessagesPicker() {
   static const char* options[] = {"ALWAYS", "NOT CONNECTED", "NEVER"};
   _option_input_kind = OPTION_INPUT_PREVIEW;
   ((OptionSelectionInput*)option_input)->open(
-      "Preview new Messages", options, 3, (uint8_t)_settings.previewMessages());
+      "Preview Messages", options, 3, (uint8_t)_settings.previewMessages());
   setCurrScreen(option_input);
   _next_refresh = 0;
 }
