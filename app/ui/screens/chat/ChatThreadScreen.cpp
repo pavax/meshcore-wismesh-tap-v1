@@ -250,9 +250,25 @@ int ChatThreadScreen::render(DisplayDriver& display) {
 
   const bool bottomMessageExceedsView = _messageThread.bottomMessageExceedsView();
   const int topVisibleIndex = _messageThread.topVisibleIndex();
-  // Start the first bubble just under the title so short threads do not leave
-  // a large empty gap under the title.
+  // Pack a short stack against the bottom so the last bubble stays above the buttons.
   int bubbleY = _messageThread.firstBubbleY();
+  if (!bottomMessageExceedsView) {
+    int stackHeight = 0;
+    for (int messageIndex = topVisibleIndex; messageIndex >= _messageThread.bottomVisibleIndex(); messageIndex--) {
+      char sender[32];
+      const char* body = buf[messageIndex].text;
+      threadSenderAndBody(_task, buf[messageIndex], sender, sizeof(sender), body);
+      char body_f[UI_CHAT_MSG_LEN * 2 + 1];
+      display.setTextSize(1);
+      display.translateUTF8ToBlocks(body_f, body, sizeof(body_f));
+      int bodyLines = wrappedLineCount(display, body_f, textWidth);
+      if (bodyLines < 1) bodyLines = 1;
+      stackHeight += CHAT_BUBBLE_PAD + CHAT_META_H + 2 + bodyLines * CHAT_LINE_H + CHAT_BUBBLE_PAD;
+      if (messageIndex > _messageThread.bottomVisibleIndex()) stackHeight += CHAT_BUBBLE_GAP;
+    }
+    int packedY = contentBottom - stackHeight;
+    if (packedY > bubbleY) bubbleY = packedY;
+  }
 
   // Older messages above, newer below. Full-width bubbles, not left/right aligned.
   for (int messageIndex = topVisibleIndex; messageIndex >= _messageThread.bottomVisibleIndex(); messageIndex--) {

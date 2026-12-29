@@ -8,17 +8,38 @@ void MessageThread::showNewest() {
   _topVisibleIndex = 0;
   _totalRows = 0;
   _bottomMessageExceedsView = false;
+  _keepTopVisible = false;
   _threadHeight = 0;
   _scrollOffset = 0;
 }
 
-void MessageThread::fitVisibleMessages(const int* heights) {
-  _topVisibleIndex = _bottomVisibleIndex;
+static int rangeHeight(const int* heights, int bottomVisibleIndex, int topVisibleIndex) {
   int fittedHeight = 0;
-  for (int messageIndex = _bottomVisibleIndex; messageIndex < _totalRows; messageIndex++) {
-    if (messageIndex > _bottomVisibleIndex && fittedHeight + heights[messageIndex] > _contentHeight) break;
+  for (int messageIndex = bottomVisibleIndex; messageIndex <= topVisibleIndex; messageIndex++) {
     fittedHeight += heights[messageIndex];
-    _topVisibleIndex = messageIndex;
+  }
+  return fittedHeight;
+}
+
+void MessageThread::fitVisibleMessages(const int* heights) {
+  if (_topVisibleIndex < _bottomVisibleIndex) _topVisibleIndex = _bottomVisibleIndex;
+  if (_topVisibleIndex > _totalRows - 1) _topVisibleIndex = _totalRows - 1;
+
+  if (_keepTopVisible) {
+    // Keep the top message chosen by scrollUp. Drop the bottom message only
+    // when the range up to that top message does not fit.
+    while (_bottomVisibleIndex < _topVisibleIndex &&
+           rangeHeight(heights, _bottomVisibleIndex, _topVisibleIndex) > _contentHeight) {
+      _bottomVisibleIndex++;
+    }
+  } else {
+    _topVisibleIndex = _bottomVisibleIndex;
+    int fittedHeight = 0;
+    for (int messageIndex = _bottomVisibleIndex; messageIndex < _totalRows; messageIndex++) {
+      if (messageIndex > _bottomVisibleIndex && fittedHeight + heights[messageIndex] > _contentHeight) break;
+      fittedHeight += heights[messageIndex];
+      _topVisibleIndex = messageIndex;
+    }
   }
 
   _bottomMessageExceedsView = heights[_bottomVisibleIndex] > _contentHeight;
@@ -96,7 +117,10 @@ bool MessageThread::scrollUp() {
   }
   if (_totalRows > 0 && !_bottomMessageExceedsView && _topVisibleIndex >= _totalRows - 1) return true;
   if (_totalRows > 0 && _bottomVisibleIndex >= _totalRows - 1) return true;
-  _bottomVisibleIndex++;
+  if (_topVisibleIndex < _totalRows - 1) {
+    _topVisibleIndex++;
+    _keepTopVisible = true;
+  }
   _lineScrollPixels = 0;
   return true;
 }
@@ -107,6 +131,11 @@ bool MessageThread::scrollDown() {
     if (_lineScrollPixels < 0) _lineScrollPixels = 0;
     return true;
   }
+  if (_bottomVisibleIndex == 0 && _keepTopVisible && _topVisibleIndex > _bottomVisibleIndex) {
+    _topVisibleIndex--;
+    return true;
+  }
+  _keepTopVisible = false;
   if (_bottomVisibleIndex > 0) _bottomVisibleIndex--;
   return true;
 }

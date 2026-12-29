@@ -18,6 +18,7 @@ class MessageThread {
   int _threadHeight = 0;
   int _scrollOffset = 0;
   bool _bottomMessageExceedsView = false;
+  bool _keepTopVisible = false;
 
   /**
    * Fits the visible messages into the chat window.
@@ -30,8 +31,8 @@ class MessageThread {
    * Example: window height 140, heights 40, 60, 80, 50.
    * Bottom message is 0. 40 + 60 = 100 fits, 40 + 60 + 80 = 180 does not.
    * Visible messages are 0 and 1, so the top visible message is 1.
-   * After scrolling up, bottom message is 1. 60 + 80 = 140 fits.
-   * The top visible message is then 2.
+   * After scrolling up, the top moves to message 2. 40 + 60 + 80 = 180 does not
+   * fit, so the bottom message is dropped. Visible messages are 1 and 2.
    *
    * If the bottom message alone is taller than the window, only that message
    * stays visible and scrolling is by line.
@@ -83,7 +84,7 @@ public:
    */
   void fitMessages(const int* heights, int totalRows, int contentHeight, int messageGap, int lineHeight, int viewY);
 
-  // Moves toward older messages, including line scroll inside a tall message.
+  // Moves the top toward older messages. Drops the bottom message only when the new older message does not fit. Line-scrolls a tall bottom message.
   bool scrollUp();
 
   // Moves toward newer messages, including line scroll inside a tall message.
