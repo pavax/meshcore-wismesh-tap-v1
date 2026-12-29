@@ -88,7 +88,7 @@ void MessageThread::fitMessages(const int* heights, int totalRows, int content_h
   if (_tall) _scroll_from_top += _line_scroll;
 }
 
-bool MessageThread::older() {
+bool MessageThread::scrollToPrevious() {
   if (_line_scroll < _line_scroll_max) {
     _line_scroll += _line_h;
     if (_line_scroll > _line_scroll_max) _line_scroll = _line_scroll_max;
@@ -101,7 +101,7 @@ bool MessageThread::older() {
   return true;
 }
 
-bool MessageThread::newer() {
+bool MessageThread::scrollToNext() {
   if (_line_scroll > 0) {
     _line_scroll -= _line_h;
     if (_line_scroll < 0) _line_scroll = 0;

@@ -522,8 +522,8 @@ bool ChatThreadScreen::handleInput(char c) {
     _task->openChatsList();
     return true;
   }
-  if (c == KEY_PREV || c == KEY_LEFT || c == KEY_UP) return _thread.older();
-  if (c == KEY_NEXT || c == KEY_RIGHT || c == KEY_DOWN) return _thread.newer();
+  if (c == KEY_PREV || c == KEY_LEFT || c == KEY_UP) return _thread.scrollToPrevious();
+  if (c == KEY_NEXT || c == KEY_RIGHT || c == KEY_DOWN) return _thread.scrollToNext();
   if (c == KEY_ENTER || c == KEY_SELECT) {
     _task->openChatCompose();
     return true;

@@ -30,10 +30,10 @@ public:
   void showNewest();
   // Chooses which messages fit. Stops with the oldest message at the top.
   void fitMessages(const int* heights, int totalRows, int content_h, int gap, int line_h, int view_y);
-  // Moves toward older messages, or up inside a tall message.
-  bool older();
-  // Moves toward newer messages, or down inside a tall message.
-  bool newer();
+  // Moves toward older messages, including line scroll inside a tall message.
+  bool scrollToPrevious();
+  // Moves toward newer messages, including line scroll inside a tall message.
+  bool scrollToNext();
   // Newest message kept at the bottom of the window.
   int newest() const { return _scroll; }
   // Oldest message that fits in the window.
