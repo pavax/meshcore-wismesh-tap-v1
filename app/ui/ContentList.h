@@ -17,8 +17,8 @@ public:
   void setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y);
   // Moves the content by one row. dir is -1 for up and 1 for down.
   bool scrollByRow(int dir);
-  // First visible item.
-  int firstVisible() const { return _scroll; }
+  // Index of the first visible item.
+  int firstVisibleIndex() const { return _scroll; }
   // Rows that fit in the window, not the number of list items.
   int visibleRowsCount() const { return _visible; }
   // Total rows in the list, not the rows that fit on screen.

@@ -675,7 +675,7 @@ public:
       const int scroll_gutter = recent_list.needsScrollbar() ? 3 : 0;
       int y = list_y0;
       for (int row = 0; row < recent_list.visibleRowsCount(); row++) {
-        const AdvertPath* a = recentAt(recent_list.firstVisible() + row);
+        const AdvertPath* a = recentAt(recent_list.firstVisibleIndex() + row);
         if (!a) break;
         int secs = _rtc->getCurrentTime() - a->recv_timestamp;
         if (secs < 60) {
@@ -840,7 +840,7 @@ public:
       const int scroll_gutter = disc_list.needsScrollbar() ? 3 : 0;
       int y = list_y0;
       for (int row = 0; row < disc_list.visibleRowsCount(); row++) {
-        int i = disc_list.firstVisible() + row;
+        int i = disc_list.firstVisibleIndex() + row;
         if (i >= totalRows) break;
         char name[32];
         auto a = &discovered[i];

@@ -232,12 +232,12 @@ int ChatsListScreen::render(DisplayDriver& display) {
   const int scroll_gutter = _list.needsScrollbar() ? 8 : 0;
 
   for (int row = 0; row < _list.visibleRowsCount(); row++) {
-    int i = _list.firstVisible() + row;
+    int i = _list.firstVisibleIndex() + row;
     if (i >= totalRows) break;
     const ChatListEntry* e = store.listEntry(i);
     if (!e) break;
     int y = list_y0 + row * row_h;
-    bool selected = (i == _list.selected());
+    bool selected = (i == _list.selectedIndex());
     if (selected) {
       // White bar with black text so the highlighted chat is obvious on the black panel.
       display.setColor(UIColor::primary_txt);
@@ -281,7 +281,7 @@ bool ChatsListScreen::handleInput(char c) {
   if (c == KEY_PREV || c == KEY_LEFT) return _list.moveSelection(-1, true);
   if (c == KEY_NEXT || c == KEY_RIGHT) return _list.moveSelection(1, true);
   if (c == KEY_ENTER || c == KEY_SELECT) {
-    const ChatListEntry* e = store.listEntry(_list.selected());
+    const ChatListEntry* e = store.listEntry(_list.selectedIndex());
     if (!e) return true;
     _task->openChatThread(e->kind, e->pubkey_prefix, e->channel_idx, e->name);
     return true;
@@ -316,7 +316,7 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
   int i = _list.indexAtY(ly);
   if (i >= 0) {
     // A tap opens only the already highlighted row. Other rows stay unselected.
-    if (i != _list.selected()) return true;
+    if (i != _list.selectedIndex()) return true;
     return handleInput(KEY_ENTER);
   }
   return false;
@@ -457,13 +457,13 @@ int ChatThreadScreen::render(DisplayDriver& display) {
   }
 
   const bool tall = _thread.bottomMessageExceedsView();
-  const int last = _thread.oldest();
+  const int top = _thread.topVisibleIndex();
   // Start the first bubble just under the title so short threads do not leave
   // a large empty gap under the title.
   int y = _thread.firstBubbleY();
 
   // Older messages above, newer below. Full-width bubbles, not left/right aligned.
-  for (int i = last; i >= _thread.newest(); i--) {
+  for (int i = top; i >= _thread.bottomVisibleIndex(); i--) {
     const ChatMsg& m = buf[i];
     char sender[32];
     const char* body = m.text;

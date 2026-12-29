@@ -11,7 +11,7 @@ static const int kTrackW = 2;
 static const int kRightInset = 1;
 static const int kMinThumbH = 12;
 
-void drawScrollbar(DisplayDriver& display, int scroll, int content_h,
+void drawScrollbar(DisplayDriver& display, int scrollOffset, int content_h,
                    int view_y, int view_h) {
   if (content_h <= view_h || view_h <= 0 || content_h <= 0) return;
 
@@ -21,13 +21,13 @@ void drawScrollbar(DisplayDriver& display, int scroll, int content_h,
   if (ph <= 0) return;
 
   int maxs = content_h - view_h;
-  if (scroll < 0) scroll = 0;
-  if (scroll > maxs) scroll = maxs;
+  if (scrollOffset < 0) scrollOffset = 0;
+  if (scrollOffset > maxs) scrollOffset = maxs;
 
   int thumb_h = (ph * view_h) / content_h;
   if (thumb_h < kMinThumbH) thumb_h = kMinThumbH;
   if (thumb_h > ph) thumb_h = ph;
-  const int thumb_y = py + ((ph - thumb_h) * scroll) / maxs;
+  const int thumb_y = py + ((ph - thumb_h) * scrollOffset) / maxs;
 
   const int thumb_x = kPanelW - kRightInset - kThumbW;
   const int track_x = thumb_x + (kThumbW - kTrackW) / 2;

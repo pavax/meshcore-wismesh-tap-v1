@@ -107,7 +107,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
            settings.showClock() ? "On" : "Off");
 
   for (int row = 0; row < _list.visibleRowsCount(); row++) {
-    const int i = _list.firstVisible() + row;
+    const int i = _list.firstVisibleIndex() + row;
     if (i >= SET_TOTAL_ROWS) break;
     const int y = SET_ROW_Y0 + row * SET_ROW_H;
     display.setTextSize(1);

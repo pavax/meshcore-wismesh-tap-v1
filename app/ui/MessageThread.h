@@ -34,10 +34,10 @@ public:
   bool scrollUp();
   // Moves toward newer messages, including line scroll inside a tall message.
   bool scrollDown();
-  // Newest message kept at the bottom of the window.
-  int newest() const { return _scroll; }
-  // Oldest message that fits in the window.
-  int oldest() const { return _last; }
+  // Index of the oldest visible message, drawn at the top.
+  int topVisibleIndex() const { return _last; }
+  // Index of the newest visible message, drawn at the bottom.
+  int bottomVisibleIndex() const { return _scroll; }
   // Messages that fit in the window, not the total message count.
   int visibleRowsCount() const { return _n <= 0 ? 0 : (_last - _scroll + 1); }
   // Total messages in the thread, not the messages that fit on screen.
@@ -47,7 +47,7 @@ public:
   // True when the bottom message is taller than the thread area and does not fit.
   bool bottomMessageExceedsView() const { return _tall; }
   // Pixels scrolled into a tall message.
-  int lineScroll() const { return _line_scroll; }
+  int lineScrollPixels() const { return _line_scroll; }
   // Y of the first bubble. Shifted up when a tall message is line-scrolled.
   int firstBubbleY() const;
   // Draws the scrollbar for the current window.
