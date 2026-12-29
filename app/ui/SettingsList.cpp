@@ -24,7 +24,7 @@ bool SettingsList::scrollByRow(int direction) {
   return true;
 }
 
-int SettingsList::indexAtY(int yPosition) const {
+int SettingsList::rowIndexAtYPosition(int yPosition) const {
   if (_rowHeight <= 0 || yPosition < _viewY) return -1;
   int row = (yPosition - _viewY) / _rowHeight;
   if (row < 0 || row >= _visibleRowsCount) return -1;

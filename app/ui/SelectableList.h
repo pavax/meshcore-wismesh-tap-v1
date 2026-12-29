@@ -39,8 +39,8 @@ public:
   // True when the list has more rows than fit, so it needs a scrollbar.
   bool needsScrollbar() const { return _totalRows > _visibleRowsCount; }
 
-  // Item under yPosition, or -1 if yPosition is outside the visible rows.
-  int indexAtY(int yPosition) const;
+  // Row index under yPosition, or -1 if yPosition is outside the visible rows.
+  int rowIndexAtYPosition(int yPosition) const;
 
   // Draws the scrollbar for the current window.
   void drawScrollbar(DisplayDriver& display) const;

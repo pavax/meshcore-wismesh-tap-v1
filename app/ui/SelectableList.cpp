@@ -43,7 +43,7 @@ bool SelectableList::moveSelection(int direction, bool wrap) {
   return true;
 }
 
-int SelectableList::indexAtY(int yPosition) const {
+int SelectableList::rowIndexAtYPosition(int yPosition) const {
   if (_rowHeight <= 0 || yPosition < _viewY) return -1;
   int row = (yPosition - _viewY) / _rowHeight;
   if (row < 0 || row >= _visibleRowsCount) return -1;

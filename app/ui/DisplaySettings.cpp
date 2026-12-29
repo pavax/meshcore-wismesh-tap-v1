@@ -169,7 +169,7 @@ bool DisplaySettingsScreen::handleTap(int16_t lx, int16_t ly) {
   }
   _settingsList.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
   if (ly < settingsListBottom()) {
-    const int index = _settingsList.indexAtY(ly);
+    const int index = _settingsList.rowIndexAtYPosition(ly);
     if (index >= 0) applyRow(_task, index);
     if (index >= 0) return true;
   }

@@ -1046,7 +1046,7 @@ public:
 
     if (_page == HomePage::RECENT || _page == HomePage::DISCOVERY) {
       ContentList* contentList = activeList();
-      int index = contentList ? contentList->indexAtY(ly) : -1;
+      int index = contentList ? contentList->rowIndexAtYPosition(ly) : -1;
       if (index >= 0) return openListItem(index);
       return false;
     }

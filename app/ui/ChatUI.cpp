@@ -313,7 +313,7 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
   const int rowHeight = CHAT_LIST_ROW_H;
   const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(screenHeight), rowHeight);
   _chatsList.setViewport(totalRows, visibleRowsCount, rowHeight, CHAT_LIST_Y0);
-  int index = _chatsList.indexAtY(ly);
+  int index = _chatsList.rowIndexAtYPosition(ly);
   if (index >= 0) {
     // A tap opens only the already highlighted row. Other rows stay unselected.
     if (index != _chatsList.selectedIndex()) return true;

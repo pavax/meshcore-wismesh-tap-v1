@@ -24,7 +24,7 @@ bool ContentList::scrollByRow(int direction) {
   return true;
 }
 
-int ContentList::indexAtY(int yPosition) const {
+int ContentList::rowIndexAtYPosition(int yPosition) const {
   if (_rowHeight <= 0 || yPosition < _viewY) return -1;
   int row = (yPosition - _viewY) / _rowHeight;
   if (row < 0 || row >= _visibleRowsCount) return -1;
