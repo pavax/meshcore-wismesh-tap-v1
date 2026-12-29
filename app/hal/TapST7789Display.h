@@ -24,6 +24,7 @@ public:
   // Layout coordinate to panel pixel.
   int mapX(int layoutX) const;
   int mapY(int layoutY) const;
+
   // Layout width or height to panel pixels.
   int mapW(int layoutWidth) const;
   int mapH(int layoutHeight) const;
@@ -51,6 +52,7 @@ public:
   void fillCircle(int x, int y, int radius);
   // Fills a rectangle in panel pixels, using the current color.
   void fillRectNative(int panelX, int panelY, int width, int height);
+
   // Fills a rectangle in panel pixels with an RGB color, without a frame flush.
   void fillRgbNative(int panelX, int panelY, int width, int height, ColorVal color);
   void drawCompassRose(int cx, int cy, int radius, bool valid, float headingDeg);
