@@ -1,11 +1,11 @@
 #include "ContentList.h"
 #include "Scrollbar.h"
 
-void ContentList::reset() {
+void ContentList::scrollToTop() {
   _scroll = 0;
 }
 
-void ContentList::setWindow(int count, int visible, int row_h, int view_y) {
+void ContentList::setViewport(int count, int visible, int row_h, int view_y) {
   _count = count < 0 ? 0 : count;
   _visible = visible < 1 ? 1 : visible;
   _row_h = row_h < 1 ? 1 : row_h;
@@ -15,7 +15,7 @@ void ContentList::setWindow(int count, int visible, int row_h, int view_y) {
   if (_scroll > maxs) _scroll = maxs;
 }
 
-bool ContentList::step(int dir) {
+bool ContentList::scrollByRow(int dir) {
   int maxs = (_count > _visible) ? (_count - _visible) : 0;
   int next = _scroll + dir;
   if (next < 0) next = 0;
@@ -33,6 +33,6 @@ int ContentList::indexAtY(int y) const {
   return index;
 }
 
-void ContentList::drawBar(DisplayDriver& display) const {
-  drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
+void ContentList::drawScrollbar(DisplayDriver& display) const {
+  ::drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
 }

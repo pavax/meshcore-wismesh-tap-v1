@@ -64,7 +64,7 @@ static bool backHit(int16_t x, int16_t y) {
 }
 
 void DisplaySettingsScreen::open() {
-  _list.reset();
+  _list.scrollToTop();
 }
 
 int DisplaySettingsScreen::render(DisplayDriver& display) {
@@ -76,7 +76,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   display.drawTextCentered(display.width() / 2, 8, "Display settings");
 
   const int visible = settingsVisibleRows();
-  _list.setWindow(SET_ROW_COUNT, visible, SET_ROW_H, SET_ROW_Y0);
+  _list.setViewport(SET_ROW_COUNT, visible, SET_ROW_H, SET_ROW_Y0);
   const int scroll_gutter = _list.scrollable() ? 8 : 0;
 
   struct Row {
@@ -105,8 +105,8 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   snprintf(rows[3].value, sizeof(rows[3].value), "%s",
            settings.showClock() ? "On" : "Off");
 
-  for (int row = 0; row < _list.visible(); row++) {
-    const int i = _list.scroll() + row;
+  for (int row = 0; row < _list.visibleCount(); row++) {
+    const int i = _list.firstVisible() + row;
     if (i >= SET_ROW_COUNT) break;
     const int y = SET_ROW_Y0 + row * SET_ROW_H;
     display.setTextSize(1);
@@ -124,7 +124,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
     display.fillRect(8, y + SET_ROW_H - 2, display.width() - 16 - scroll_gutter, 1);
   }
 
-  _list.drawBar(display);
+  _list.drawScrollbar(display);
 
   drawSettingsBack(display);
   return 500;
@@ -155,9 +155,9 @@ bool DisplaySettingsScreen::handleInput(char c) {
     _task->gotoHomeScreen();
     return true;
   }
-  _list.setWindow(SET_ROW_COUNT, settingsVisibleRows(), SET_ROW_H, SET_ROW_Y0);
-  if (c == KEY_UP) return _list.step(-1);
-  if (c == KEY_DOWN) return _list.step(1);
+  _list.setViewport(SET_ROW_COUNT, settingsVisibleRows(), SET_ROW_H, SET_ROW_Y0);
+  if (c == KEY_UP) return _list.scrollByRow(-1);
+  if (c == KEY_DOWN) return _list.scrollByRow(1);
   return false;
 }
 
@@ -166,7 +166,7 @@ bool DisplaySettingsScreen::handleTap(int16_t lx, int16_t ly) {
     _task->gotoHomeScreen();
     return true;
   }
-  _list.setWindow(SET_ROW_COUNT, settingsVisibleRows(), SET_ROW_H, SET_ROW_Y0);
+  _list.setViewport(SET_ROW_COUNT, settingsVisibleRows(), SET_ROW_H, SET_ROW_Y0);
   if (ly < settingsListBottom()) {
     const int i = _list.indexAtY(ly);
     if (i >= 0) applyRow(_task, i);

@@ -21,8 +21,10 @@ class TapST7789Display : public DisplayDriver {
 
   bool i2c_probe(TwoWire& wire, uint8_t addr);
 public:
+  // Layout coordinate to panel pixel.
   int mapX(int x) const;
   int mapY(int y) const;
+  // Layout width or height to panel pixels.
   int mapW(int w) const;
   int mapH(int h) const;
 
@@ -47,9 +49,9 @@ public:
   void drawRect(int x, int y, int w, int h) override;
   void drawRoundRect(int x, int y, int w, int h, int radius);
   void fillCircle(int x, int y, int radius);
-  // Physical panel pixels, bypassing layout scale. Used when a native-width
-  // mark must land on the same columns from both 128×64 and 320×240 pages.
+  // Fills a rectangle in panel pixels, using the current color.
   void fillRectNative(int x, int y, int w, int h);
+  // Fills a rectangle in panel pixels with an RGB color, without a frame flush.
   void fillRgbNative(int x, int y, int w, int h, ColorVal c);
   void drawCompassRose(int cx, int cy, int radius, bool valid, float headingDeg);
   void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override;

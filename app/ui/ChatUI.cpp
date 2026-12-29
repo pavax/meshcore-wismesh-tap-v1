@@ -196,7 +196,7 @@ static void drawChatBottomButtons(DisplayDriver& display, const char* action_lab
 
 void ChatsListScreen::open() {
   _task->chatStore().seedFromMesh(_task->getMesh());
-  _list.reset();
+  _list.resetSelection();
 }
 
 int ChatsListScreen::render(DisplayDriver& display) {
@@ -227,11 +227,11 @@ int ChatsListScreen::render(DisplayDriver& display) {
   const int row_h = CHAT_LIST_ROW_H;
   const int visible = chatVisibleRows(chatListBottom(display.height()), row_h);
   const int list_y0 = CHAT_LIST_Y0;
-  _list.setWindow(n, visible, row_h, list_y0);
+  _list.setViewport(n, visible, row_h, list_y0);
   const int scroll_gutter = _list.scrollable() ? 8 : 0;
 
-  for (int row = 0; row < _list.visible(); row++) {
-    int i = _list.scroll() + row;
+  for (int row = 0; row < _list.visibleCount(); row++) {
+    int i = _list.firstVisible() + row;
     if (i >= n) break;
     const ChatListEntry* e = store.listEntry(i);
     if (!e) break;
@@ -261,7 +261,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   }
 
   display.setTextSize(1);
-  _list.drawBar(display);
+  _list.drawScrollbar(display);
   return 500;
 }
 
@@ -273,12 +273,12 @@ bool ChatsListScreen::handleInput(char c) {
     return true;
   }
   if (n <= 0) return false;
-  _list.setWindow(n, chatVisibleRows(chatListBottom(240), CHAT_LIST_ROW_H),
+  _list.setViewport(n, chatVisibleRows(chatListBottom(240), CHAT_LIST_ROW_H),
                   CHAT_LIST_ROW_H, CHAT_LIST_Y0);
-  if (c == KEY_UP) return _list.move(-1, false);
-  if (c == KEY_DOWN) return _list.move(1, false);
-  if (c == KEY_PREV || c == KEY_LEFT) return _list.move(-1, true);
-  if (c == KEY_NEXT || c == KEY_RIGHT) return _list.move(1, true);
+  if (c == KEY_UP) return _list.moveSelection(-1, false);
+  if (c == KEY_DOWN) return _list.moveSelection(1, false);
+  if (c == KEY_PREV || c == KEY_LEFT) return _list.moveSelection(-1, true);
+  if (c == KEY_NEXT || c == KEY_RIGHT) return _list.moveSelection(1, true);
   if (c == KEY_ENTER || c == KEY_SELECT) {
     const ChatListEntry* e = store.listEntry(_list.selected());
     if (!e) return true;
@@ -311,7 +311,7 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
 
   const int row_h = CHAT_LIST_ROW_H;
   const int visible = chatVisibleRows(chatListBottom(screen_h), row_h);
-  _list.setWindow(n, visible, row_h, CHAT_LIST_Y0);
+  _list.setViewport(n, visible, row_h, CHAT_LIST_Y0);
   int i = _list.indexAtY(ly);
   if (i >= 0) {
     // A tap opens only the already highlighted row. Other rows stay unselected.
@@ -326,7 +326,7 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
 void ChatThreadScreen::open(uint8_t kind, const uint8_t* pubkey8, uint8_t channel_idx, const char* name) {
   _kind = kind;
   _channel_idx = channel_idx;
-  _thread.reset();
+  _thread.showNewest();
   if (pubkey8) memcpy(_pubkey, pubkey8, 8);
   else memset(_pubkey, 0, sizeof(_pubkey));
   _name[0] = 0;
@@ -444,7 +444,7 @@ int ChatThreadScreen::render(DisplayDriver& display) {
   }
 
   // buf[0] is newest. The thread keeps the newest visible message at the bottom.
-  _thread.layout(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
+  _thread.fitMessages(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
   const bool scrollable = (_thread.newest() > 0) || (_thread.oldest() < n - 1);
   if (scrollable) {
     bubble_w = display.width() - 12;
@@ -452,14 +452,14 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     for (int i = 0; i < n; i++) {
       heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
     }
-    _thread.layout(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
+    _thread.fitMessages(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
   }
 
-  const bool tall = _thread.tall();
+  const bool tall = _thread.bottomMessageTall();
   const int last = _thread.oldest();
   // Start the first bubble just under the title so short threads do not leave
   // a large empty gap under the title.
-  int y = _thread.startY();
+  int y = _thread.firstBubbleY();
 
   // Older messages above, newer below. Full-width bubbles, not left/right aligned.
   for (int i = last; i >= _thread.newest(); i--) {
@@ -512,7 +512,7 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     y += bubble_h + CHAT_BUBBLE_GAP;
   }
 
-  _thread.drawBar(display);
+  _thread.drawScrollbar(display);
   return 600;
 }
 

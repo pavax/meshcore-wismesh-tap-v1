@@ -1,7 +1,7 @@
 #include "MessageThread.h"
 #include "Scrollbar.h"
 
-void MessageThread::reset() {
+void MessageThread::showNewest() {
   _scroll = 0;
   _line_scroll = 0;
   _line_scroll_max = 0;
@@ -12,7 +12,7 @@ void MessageThread::reset() {
   _scroll_from_top = 0;
 }
 
-void MessageThread::measure(const int* heights) {
+void MessageThread::fitVisibleMessages(const int* heights) {
   _last = _scroll;
   int total = 0;
   for (int i = _scroll; i < _n; i++) {
@@ -55,11 +55,11 @@ void MessageThread::keepOldestInView(const int* heights) {
     }
     if (!fits || last < _n - 1) break;
     _scroll = prev;
-    measure(heights);
+    fitVisibleMessages(heights);
   }
 }
 
-void MessageThread::layout(const int* heights, int n, int content_h, int gap, int line_h, int view_y) {
+void MessageThread::fitMessages(const int* heights, int n, int content_h, int gap, int line_h, int view_y) {
   _n = n < 0 ? 0 : n;
   _gap = gap < 0 ? 0 : gap;
   _line_h = line_h < 1 ? 1 : line_h;
@@ -69,13 +69,13 @@ void MessageThread::layout(const int* heights, int n, int content_h, int gap, in
   _scroll_from_top = 0;
   _tall = false;
   if (_n <= 0 || !heights) {
-    reset();
+    showNewest();
     return;
   }
   if (_scroll > _n - 1) _scroll = _n - 1;
   if (_scroll < 0) _scroll = 0;
 
-  measure(heights);
+  fitVisibleMessages(heights);
   keepOldestInView(heights);
 
   _thread_h = 0;
@@ -111,10 +111,10 @@ bool MessageThread::newer() {
   return true;
 }
 
-int MessageThread::startY() const {
+int MessageThread::firstBubbleY() const {
   return _tall ? (_view_y - _line_scroll) : _view_y;
 }
 
-void MessageThread::drawBar(DisplayDriver& display) const {
-  drawScrollbar(display, _scroll_from_top, _thread_h, _view_y, _content_h);
+void MessageThread::drawScrollbar(DisplayDriver& display) const {
+  ::drawScrollbar(display, _scroll_from_top, _thread_h, _view_y, _content_h);
 }

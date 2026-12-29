@@ -15,14 +15,24 @@ class SelectableList {
   void follow();
 
 public:
-  void reset();
-  void setWindow(int count, int visible, int row_h, int view_y);
-  bool move(int dir, bool wrap);
+  // Selects the first chat and returns the list to the top.
+  void resetSelection();
+  // Sets the item count and the visible window, then keeps the selection on screen.
+  void setViewport(int count, int visible, int row_h, int view_y);
+  // Moves the selection by dir. wrap continues from the other end.
+  bool moveSelection(int dir, bool wrap);
+  // Selected item.
   int selected() const { return _sel; }
-  int scroll() const { return _scroll; }
-  int visible() const { return _visible; }
+  // First visible item.
+  int firstVisible() const { return _scroll; }
+  // Rows that fit in the window.
+  int visibleCount() const { return _visible; }
+  // Number of items.
   int count() const { return _count; }
+  // True when there are more items than fit.
   bool scrollable() const { return _count > _visible; }
+  // Item under y, or -1 if y is outside the visible rows.
   int indexAtY(int y) const;
-  void drawBar(DisplayDriver& display) const;
+  // Draws the scrollbar for the current window.
+  void drawScrollbar(DisplayDriver& display) const;
 };

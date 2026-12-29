@@ -16,12 +16,12 @@ void SelectableList::follow() {
   if (_scroll > maxs) _scroll = maxs;
 }
 
-void SelectableList::reset() {
+void SelectableList::resetSelection() {
   _sel = 0;
   _scroll = 0;
 }
 
-void SelectableList::setWindow(int count, int visible, int row_h, int view_y) {
+void SelectableList::setViewport(int count, int visible, int row_h, int view_y) {
   _count = count < 0 ? 0 : count;
   _visible = visible < 1 ? 1 : visible;
   _row_h = row_h < 1 ? 1 : row_h;
@@ -29,7 +29,7 @@ void SelectableList::setWindow(int count, int visible, int row_h, int view_y) {
   follow();
 }
 
-bool SelectableList::move(int dir, bool wrap) {
+bool SelectableList::moveSelection(int dir, bool wrap) {
   if (_count <= 0) return false;
   if (wrap) {
     _sel = (_sel + dir) % _count;
@@ -50,6 +50,6 @@ int SelectableList::indexAtY(int y) const {
   return index;
 }
 
-void SelectableList::drawBar(DisplayDriver& display) const {
-  drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
+void SelectableList::drawScrollbar(DisplayDriver& display) const {
+  ::drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
 }

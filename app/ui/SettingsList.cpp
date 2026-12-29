@@ -1,11 +1,11 @@
 #include "SettingsList.h"
 #include "Scrollbar.h"
 
-void SettingsList::reset() {
+void SettingsList::scrollToTop() {
   _scroll = 0;
 }
 
-void SettingsList::setWindow(int count, int visible, int row_h, int view_y) {
+void SettingsList::setViewport(int count, int visible, int row_h, int view_y) {
   _count = count < 0 ? 0 : count;
   _visible = visible < 1 ? 1 : visible;
   _row_h = row_h < 1 ? 1 : row_h;
@@ -15,7 +15,7 @@ void SettingsList::setWindow(int count, int visible, int row_h, int view_y) {
   if (_scroll > maxs) _scroll = maxs;
 }
 
-bool SettingsList::step(int dir) {
+bool SettingsList::scrollByRow(int dir) {
   int maxs = (_count > _visible) ? (_count - _visible) : 0;
   int next = _scroll + dir;
   if (next < 0) next = 0;
@@ -33,6 +33,6 @@ int SettingsList::indexAtY(int y) const {
   return index;
 }
 
-void SettingsList::drawBar(DisplayDriver& display) const {
-  drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
+void SettingsList::drawScrollbar(DisplayDriver& display) const {
+  ::drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
 }

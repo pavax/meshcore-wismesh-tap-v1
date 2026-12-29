@@ -474,7 +474,7 @@ public:
     _task->getMesh()->getRNG()->random((uint8_t *) &disc_node_req_tag, 4);  // generate random tag
     memcpy(&cmd_bytes[2], &disc_node_req_tag, 4);
     disc_nodes_count = 0;
-    disc_list.reset();
+    disc_list.scrollToTop();
     mesh::Packet* req = _task->getMesh()->createControlData(cmd_bytes, sizeof(cmd_bytes));
     if (req) {
       _task->getMesh()->sendZeroHop(req);
@@ -670,11 +670,11 @@ public:
       int recent_visible = (list_bottom - list_y0) / row_h;
       if (recent_visible < 1) recent_visible = 1;
       int n = countRecent();
-      recent_list.setWindow(n, recent_visible, row_h, list_y0);
+      recent_list.setViewport(n, recent_visible, row_h, list_y0);
       const int scroll_gutter = recent_list.scrollable() ? 3 : 0;
       int y = list_y0;
-      for (int row = 0; row < recent_list.visible(); row++) {
-        const AdvertPath* a = recentAt(recent_list.scroll() + row);
+      for (int row = 0; row < recent_list.visibleCount(); row++) {
+        const AdvertPath* a = recentAt(recent_list.firstVisible() + row);
         if (!a) break;
         int secs = _rtc->getCurrentTime() - a->recv_timestamp;
         if (secs < 60) {
@@ -698,7 +698,7 @@ public:
       if (n == 0) {
         display.drawTextCentered(display.width() / 2, 32, "No recent adverts");
       } else {
-        recent_list.drawBar(display);
+        recent_list.drawScrollbar(display);
       }
     } else if (_page == HomePage::CHATS) {
       // Page name already in status bar — body is unread count + Aktion only.
@@ -835,11 +835,11 @@ public:
       const int list_bottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
       int disc_visible = (list_bottom - list_y0) / row_h;
       if (disc_visible < 1) disc_visible = 1;
-      disc_list.setWindow(count, disc_visible, row_h, list_y0);
+      disc_list.setViewport(count, disc_visible, row_h, list_y0);
       const int scroll_gutter = disc_list.scrollable() ? 3 : 0;
       int y = list_y0;
-      for (int row = 0; row < disc_list.visible(); row++) {
-        int i = disc_list.scroll() + row;
+      for (int row = 0; row < disc_list.visibleCount(); row++) {
+        int i = disc_list.firstVisible() + row;
         if (i >= count) break;
         char name[32];
         auto a = &discovered[i];
@@ -867,7 +867,7 @@ public:
         display.setColor(UIColor::secondary_txt);
         display.drawTextCentered(display.width() / 2, 28, "No nodes yet");
       } else {
-        disc_list.drawBar(display);
+        disc_list.drawScrollbar(display);
       }
       if (searching) {
         return 1000; // more frequent updates just after req
@@ -936,11 +936,11 @@ public:
       ContentList* list = activeList();
       if (!list) return false;
       if (_page == HomePage::RECENT) {
-        list->setWindow(countRecent(), list->visible(), 9, UI_DOTS_Y + 5);
+        list->setViewport(countRecent(), list->visibleCount(), 9, UI_DOTS_Y + 5);
       } else {
-        list->setWindow((int)disc_nodes_count, list->visible(), 9, UI_DOTS_Y + 5);
+        list->setViewport((int)disc_nodes_count, list->visibleCount(), 9, UI_DOTS_Y + 5);
       }
-      return list->step(c == KEY_UP ? -1 : 1);
+      return list->scrollByRow(c == KEY_UP ? -1 : 1);
     }
     // Title/select = rename; center on home MSG = open chats
     if (c == KEY_SELECT && _page == HomePage::FIRST) {

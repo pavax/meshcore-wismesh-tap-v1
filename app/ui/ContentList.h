@@ -11,13 +11,22 @@ class ContentList {
   int _view_y = 0;
 
 public:
-  void reset();
-  void setWindow(int count, int visible, int row_h, int view_y);
-  bool step(int dir);
-  int scroll() const { return _scroll; }
-  int visible() const { return _visible; }
+  // Returns the list to the first row.
+  void scrollToTop();
+  // Sets the item count and the visible window, and clamps the offset.
+  void setViewport(int count, int visible, int row_h, int view_y);
+  // Moves the content by one row. dir is -1 for up and 1 for down.
+  bool scrollByRow(int dir);
+  // First visible item.
+  int firstVisible() const { return _scroll; }
+  // Rows that fit in the window.
+  int visibleCount() const { return _visible; }
+  // Number of items.
   int count() const { return _count; }
+  // True when there are more items than fit.
   bool scrollable() const { return _count > _visible; }
+  // Item under y, or -1 if y is outside the visible rows.
   int indexAtY(int y) const;
-  void drawBar(DisplayDriver& display) const;
+  // Draws the scrollbar for the current window.
+  void drawScrollbar(DisplayDriver& display) const;
 };
