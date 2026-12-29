@@ -36,7 +36,7 @@
   #include "ChatUI.h"
   #include "DisplaySettings.h"
   #include "NumberInputScreen.h"
-  #include "OptionSelectionInput.h"
+  #include "OptionSelectionScreen.h"
   #include "ContentList.h"
   static FT6336Touch tap_touch;
 
@@ -1309,7 +1309,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   chat_compose = new ChatComposeScreen(this);
   display_settings = new DisplaySettingsScreen(this);
   number_input = new NumberInputScreen(this);
-  option_input = new OptionSelectionInput(this);
+  option_input = new OptionSelectionScreen(this);
   // FT6336U: lock to one bus; rate-limited poll (no INT — SoftDevice/NFC pin).
   if (!tap_touch.begin(SCREEN_TOUCH_INT, FT6336_I2C_ADDR)) {
     showAlert("Touch not found", 1500);
@@ -1395,7 +1395,7 @@ void UITask::openKeepDisplayOnPicker() {
   if (!option_input) return;
   static const char* options[] = {"USB", "BLE", "USB+BLE", "NEVER"};
   _option_input_kind = OPTION_INPUT_KEEP;
-  ((OptionSelectionInput*)option_input)->open(
+  ((OptionSelectionScreen*)option_input)->open(
       "Keep Display on", options, 4, (uint8_t)_settings.keepDisplayOn());
   setCurrScreen(option_input);
   _next_refresh = 0;
@@ -1405,7 +1405,7 @@ void UITask::openPreviewMessagesPicker() {
   if (!option_input) return;
   static const char* options[] = {"ALWAYS", "NOT CONNECTED", "NEVER"};
   _option_input_kind = OPTION_INPUT_PREVIEW;
-  ((OptionSelectionInput*)option_input)->open(
+  ((OptionSelectionScreen*)option_input)->open(
       "Preview Messages", options, 3, (uint8_t)_settings.previewMessages());
   setCurrScreen(option_input);
   _next_refresh = 0;
