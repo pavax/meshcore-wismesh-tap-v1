@@ -4,23 +4,23 @@
 void SelectableList::follow() {
   if (_totalRows <= 0) {
     _selectedIndex = 0;
-    _firstVisibleIndex = 0;
+    _firstVisibleRowIndex = 0;
     return;
   }
   if (_selectedIndex < 0) _selectedIndex = 0;
   if (_selectedIndex >= _totalRows) _selectedIndex = _totalRows - 1;
-  if (_selectedIndex < _firstVisibleIndex) _firstVisibleIndex = _selectedIndex;
-  if (_selectedIndex >= _firstVisibleIndex + _visibleRowsCount) {
-    _firstVisibleIndex = _selectedIndex - _visibleRowsCount + 1;
+  if (_selectedIndex < _firstVisibleRowIndex) _firstVisibleRowIndex = _selectedIndex;
+  if (_selectedIndex >= _firstVisibleRowIndex + _visibleRowsCount) {
+    _firstVisibleRowIndex = _selectedIndex - _visibleRowsCount + 1;
   }
-  int maxFirstVisibleIndex = (_totalRows > _visibleRowsCount) ? (_totalRows - _visibleRowsCount) : 0;
-  if (_firstVisibleIndex < 0) _firstVisibleIndex = 0;
-  if (_firstVisibleIndex > maxFirstVisibleIndex) _firstVisibleIndex = maxFirstVisibleIndex;
+  int maxFirstVisibleRowIndex = (_totalRows > _visibleRowsCount) ? (_totalRows - _visibleRowsCount) : 0;
+  if (_firstVisibleRowIndex < 0) _firstVisibleRowIndex = 0;
+  if (_firstVisibleRowIndex > maxFirstVisibleRowIndex) _firstVisibleRowIndex = maxFirstVisibleRowIndex;
 }
 
 void SelectableList::resetSelection() {
   _selectedIndex = 0;
-  _firstVisibleIndex = 0;
+  _firstVisibleRowIndex = 0;
 }
 
 void SelectableList::setViewport(int totalRows, int visibleRowsCount, int rowHeight, int viewY) {
@@ -47,11 +47,11 @@ int SelectableList::indexAtY(int yPosition) const {
   if (_rowHeight <= 0 || yPosition < _viewY) return -1;
   int row = (yPosition - _viewY) / _rowHeight;
   if (row < 0 || row >= _visibleRowsCount) return -1;
-  int index = _firstVisibleIndex + row;
+  int index = _firstVisibleRowIndex + row;
   if (index < 0 || index >= _totalRows) return -1;
   return index;
 }
 
 void SelectableList::drawScrollbar(DisplayDriver& display) const {
-  ::drawScrollbar(display, _firstVisibleIndex * _rowHeight, _totalRows * _rowHeight, _viewY, _visibleRowsCount * _rowHeight);
+  ::drawScrollbar(display, _firstVisibleRowIndex * _rowHeight, _totalRows * _rowHeight, _viewY, _visibleRowsCount * _rowHeight);
 }

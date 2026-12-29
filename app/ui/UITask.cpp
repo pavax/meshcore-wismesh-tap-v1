@@ -675,7 +675,7 @@ public:
       const int scrollGutter = recentList.needsScrollbar() ? 3 : 0;
       int rowY = listY;
       for (int row = 0; row < recentList.visibleRowsCount(); row++) {
-        const AdvertPath* advert = recentAt(recentList.firstVisibleIndex() + row);
+        const AdvertPath* advert = recentAt(recentList.firstVisibleRowIndex() + row);
         if (!advert) break;
         int secs = _rtc->getCurrentTime() - advert->recv_timestamp;
         if (secs < 60) {
@@ -840,7 +840,7 @@ public:
       const int scrollGutter = discoverList.needsScrollbar() ? 3 : 0;
       int rowY = listY;
       for (int row = 0; row < discoverList.visibleRowsCount(); row++) {
-        int index = discoverList.firstVisibleIndex() + row;
+        int index = discoverList.firstVisibleRowIndex() + row;
         if (index >= totalRows) break;
         char name[32];
         auto node = &discovered[index];

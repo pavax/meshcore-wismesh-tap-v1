@@ -232,7 +232,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   const int scrollGutter = _chatsList.needsScrollbar() ? 8 : 0;
 
   for (int row = 0; row < _chatsList.visibleRowsCount(); row++) {
-    int index = _chatsList.firstVisibleIndex() + row;
+    int index = _chatsList.firstVisibleRowIndex() + row;
     if (index >= totalRows) break;
     const ChatListEntry* entry = store.listEntry(index);
     if (!entry) break;

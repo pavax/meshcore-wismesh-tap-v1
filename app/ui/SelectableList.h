@@ -6,7 +6,7 @@
 // A tap opens only the already selected row.
 class SelectableList {
   int _selectedIndex = 0;
-  int _firstVisibleIndex = 0;
+  int _firstVisibleRowIndex = 0;
   int _totalRows = 0;
   int _visibleRowsCount = 1;
   int _rowHeight = 1;
@@ -27,8 +27,8 @@ public:
   // Index of the selected item.
   int selectedIndex() const { return _selectedIndex; }
 
-  // Index of the first visible item.
-  int firstVisibleIndex() const { return _firstVisibleIndex; }
+  // Index of the first visible row.
+  int firstVisibleRowIndex() const { return _firstVisibleRowIndex; }
 
   // Rows that fit in the window, not the number of list items.
   int visibleRowsCount() const { return _visibleRowsCount; }

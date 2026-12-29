@@ -4,7 +4,7 @@
 
 // Display settings. Swipe moves rows. A tap returns the row to change.
 class SettingsList {
-  int _firstVisibleIndex = 0;
+  int _firstVisibleRowIndex = 0;
   int _totalRows = 0;
   int _visibleRowsCount = 1;
   int _rowHeight = 1;
@@ -14,14 +14,14 @@ public:
   // Returns the list to the first row.
   void scrollToTop();
 
-  // Sets the total rows and the visible row count, and clamps the first visible index.
+  // Sets the total rows and the visible row count, and clamps the first visible row index.
   void setViewport(int totalRows, int visibleRowsCount, int rowHeight, int viewY);
 
   // Moves the rows by one. direction is -1 for up and 1 for down.
   bool scrollByRow(int direction);
 
   // Index of the first visible row.
-  int firstVisibleIndex() const { return _firstVisibleIndex; }
+  int firstVisibleRowIndex() const { return _firstVisibleRowIndex; }
 
   // Rows that fit in the window, not the number of list items.
   int visibleRowsCount() const { return _visibleRowsCount; }
