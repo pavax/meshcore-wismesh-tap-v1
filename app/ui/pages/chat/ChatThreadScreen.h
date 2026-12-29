@@ -1,26 +1,11 @@
 #pragma once
 
-
 #include "ChatStore.h"
-#include "VirtualKeyboard.h"
 #include "TapUIScreen.h"
-#include "SelectableList.h"
 #include "MessageThread.h"
 #include <string.h>
 
 class UITask;
-
-class ChatsListScreen : public TapUIScreen {
-  UITask* _task;
-  SelectableList _chatsList;
-
-public:
-  explicit ChatsListScreen(UITask* task) : _task(task) {}
-  void open();
-  int render(DisplayDriver& display) override;
-  bool handleInput(char c) override;
-  bool handleTap(int16_t lx, int16_t ly) override;
-};
 
 class ChatThreadScreen : public TapUIScreen {
   UITask* _task;
@@ -45,16 +30,3 @@ public:
   bool handleInput(char c) override;
   bool handleTap(int16_t lx, int16_t ly) override;
 };
-
-class ChatComposeScreen : public TapUIScreen {
-  UITask* _task;
-  VirtualKeyboard _kb;
-
-public:
-  explicit ChatComposeScreen(UITask* task) : _task(task) {}
-  void open(const char* peer_name);
-  int render(DisplayDriver& display) override;
-  bool handleInput(char c) override;
-  bool handleTap(int16_t lx, int16_t ly) override;
-};
-

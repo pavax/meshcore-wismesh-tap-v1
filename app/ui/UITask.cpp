@@ -33,8 +33,10 @@
 
   #include "FT6336Touch.h"
   #include "VirtualKeyboard.h"
-  #include "ChatUI.h"
-  #include "DisplaySettings.h"
+  #include "ChatsListScreen.h"
+  #include "ChatThreadScreen.h"
+  #include "ChatComposeScreen.h"
+  #include "DisplaySettingsScreen.h"
   #include "NumberInputScreen.h"
   #include "OptionSelectionScreen.h"
   #include "ContentList.h"
