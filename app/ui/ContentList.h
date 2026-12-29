@@ -21,8 +21,8 @@ public:
   int firstVisible() const { return _scroll; }
   // Rows that fit in the window, not the number of list items.
   int visibleRowsCount() const { return _visible; }
-  // Number of items.
-  int count() const { return _count; }
+  // Total rows in the list, not the rows that fit on screen.
+  int totalRows() const { return _count; }
   // True when there are more items than fit.
   bool scrollable() const { return _count > _visible; }
   // Item under y, or -1 if y is outside the visible rows.
