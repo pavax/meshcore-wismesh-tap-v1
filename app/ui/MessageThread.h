@@ -19,9 +19,23 @@ class MessageThread {
   int _scrollOffset = 0;
   bool _bottomMessageExceedsView = false;
 
-  // Finds the oldest message that still fits above the bottom message.
-  // If the bottom message is taller than the thread, keeps only that message
-  // and sets how far it can scroll by line.
+  /**
+   * Fits the visible messages into the chat window.
+   *
+   * heights[i] is the bubble height of message i. Index 0 is the newest message.
+   * Starts at the message kept at the bottom and walks toward older messages
+   * while the next bubble still fits in the window. The oldest message that
+   * still fits becomes the top visible message.
+   *
+   * Example: window height 140, heights 40, 60, 80, 50.
+   * Bottom message is 0. 40 + 60 = 100 fits, 40 + 60 + 80 = 180 does not.
+   * Visible messages are 0 and 1, so the top visible message is 1.
+   * After scrolling up, bottom message is 1. 60 + 80 = 140 fits.
+   * The top visible message is then 2.
+   *
+   * If the bottom message alone is taller than the window, only that message
+   * stays visible and scrolling is by line.
+   */
   void fitVisibleMessages(const int* heights);
   void keepOldestInView(const int* heights);
 
