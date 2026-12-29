@@ -62,7 +62,25 @@ public:
   // Returns the thread to the newest message.
   void showNewest();
 
-  // Chooses which messages fit. Stops with the oldest message at the top.
+  /**
+   * Fits the chat thread into the window and updates the scrollbar.
+   *
+   * heights[i] is the bubble height of message i. Index 0 is the newest message.
+   * totalRows is the message count. contentHeight is the window height.
+   * messageGap is the space between bubbles. lineHeight is one line of a tall
+   * message. viewY is the top of the window.
+   *
+   * Clamps the bottom message, fits the visible messages, and keeps the oldest
+   * message at the top once the window is full. Then stores the full thread
+   * height and how far the window is scrolled from the oldest message.
+   *
+   * Example: window height 140, gap 4, heights 40, 60, 80, 50.
+   * Bottom message is 0. 40 + 60 = 100 fits, 40 + 60 + 80 = 180 does not.
+   * Visible messages are 0 and 1.
+   * The full thread height is 40 + 4 + 60 + 4 + 80 + 4 + 50 = 242.
+   *
+   * If there are no messages, the thread returns to the newest message.
+   */
   void fitMessages(const int* heights, int totalRows, int contentHeight, int messageGap, int lineHeight, int viewY);
 
   // Moves toward older messages, including line scroll inside a tall message.
