@@ -1,5 +1,5 @@
 #include "ChatThreadScreen.h"
-#include "ChatScreenChrome.h"
+#include "ChatScreenFrame.h"
 #include "UITask.h"
 #include "TapUIScreen.h"
 #include <helpers/TxtDataHelpers.h>

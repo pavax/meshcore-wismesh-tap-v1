@@ -1,4 +1,4 @@
-#include "ChatScreenChrome.h"
+#include "ChatScreenFrame.h"
 #include "ChatStore.h"
 
 int chatListBottom(int height) {
