@@ -2,119 +2,119 @@
 #include "Scrollbar.h"
 
 void MessageThread::showNewest() {
-  _scroll = 0;
-  _line_scroll = 0;
-  _line_scroll_max = 0;
-  _last = 0;
-  _n = 0;
-  _tall = false;
-  _thread_h = 0;
-  _scroll_from_top = 0;
+  _bottomVisibleIndex = 0;
+  _lineScrollPixels = 0;
+  _lineScrollPixelsMax = 0;
+  _topVisibleIndex = 0;
+  _totalRows = 0;
+  _bottomMessageExceedsView = false;
+  _threadHeight = 0;
+  _scrollOffset = 0;
 }
 
 void MessageThread::fitVisibleMessages(const int* heights) {
-  _last = _scroll;
-  int total = 0;
-  for (int i = _scroll; i < _n; i++) {
-    if (i > _scroll && total + heights[i] > _content_h) break;
-    total += heights[i];
-    _last = i;
+  _topVisibleIndex = _bottomVisibleIndex;
+  int fittedHeight = 0;
+  for (int messageIndex = _bottomVisibleIndex; messageIndex < _totalRows; messageIndex++) {
+    if (messageIndex > _bottomVisibleIndex && fittedHeight + heights[messageIndex] > _contentHeight) break;
+    fittedHeight += heights[messageIndex];
+    _topVisibleIndex = messageIndex;
   }
 
-  _tall = heights[_scroll] > _content_h;
-  if (_tall) {
-    _last = _scroll;
-    int max_line = heights[_scroll] - _content_h;
-    if (max_line < 0) max_line = 0;
-    if (_line_scroll > max_line) _line_scroll = max_line;
-    if (_line_scroll < 0) _line_scroll = 0;
-    _line_scroll_max = max_line;
+  _bottomMessageExceedsView = heights[_bottomVisibleIndex] > _contentHeight;
+  if (_bottomMessageExceedsView) {
+    _topVisibleIndex = _bottomVisibleIndex;
+    int maxLineScrollPixels = heights[_bottomVisibleIndex] - _contentHeight;
+    if (maxLineScrollPixels < 0) maxLineScrollPixels = 0;
+    if (_lineScrollPixels > maxLineScrollPixels) _lineScrollPixels = maxLineScrollPixels;
+    if (_lineScrollPixels < 0) _lineScrollPixels = 0;
+    _lineScrollPixelsMax = maxLineScrollPixels;
   } else {
-    _line_scroll = 0;
-    _line_scroll_max = 0;
+    _lineScrollPixels = 0;
+    _lineScrollPixelsMax = 0;
   }
 }
 
 void MessageThread::keepOldestInView(const int* heights) {
   // Stop with the oldest message at the top once the messages under it fill
   // the window. A thread that already fits stays on the newest message.
-  if (_tall || _n <= 0 || !heights) return;
-  while (_scroll > 0 && _last >= _n - 1) {
-    int prev = _scroll - 1;
-    if (heights[prev] > _content_h) break;
-    int total = 0;
-    int last = prev;
-    bool fits = true;
-    for (int i = prev; i < _n; i++) {
-      if (i > prev && total + heights[i] > _content_h) {
-        fits = false;
+  if (_bottomMessageExceedsView || _totalRows <= 0 || !heights) return;
+  while (_bottomVisibleIndex > 0 && _topVisibleIndex >= _totalRows - 1) {
+    int previousIndex = _bottomVisibleIndex - 1;
+    if (heights[previousIndex] > _contentHeight) break;
+    int fittedHeight = 0;
+    int candidateTopIndex = previousIndex;
+    bool candidateFits = true;
+    for (int messageIndex = previousIndex; messageIndex < _totalRows; messageIndex++) {
+      if (messageIndex > previousIndex && fittedHeight + heights[messageIndex] > _contentHeight) {
+        candidateFits = false;
         break;
       }
-      total += heights[i];
-      last = i;
+      fittedHeight += heights[messageIndex];
+      candidateTopIndex = messageIndex;
     }
-    if (!fits || last < _n - 1) break;
-    _scroll = prev;
+    if (!candidateFits || candidateTopIndex < _totalRows - 1) break;
+    _bottomVisibleIndex = previousIndex;
     fitVisibleMessages(heights);
   }
 }
 
-void MessageThread::fitMessages(const int* heights, int totalRows, int content_h, int gap, int line_h, int view_y) {
-  _n = totalRows < 0 ? 0 : totalRows;
-  _gap = gap < 0 ? 0 : gap;
-  _line_h = line_h < 1 ? 1 : line_h;
-  _content_h = content_h;
-  _view_y = view_y;
-  _thread_h = 0;
-  _scroll_from_top = 0;
-  _tall = false;
-  if (_n <= 0 || !heights) {
+void MessageThread::fitMessages(const int* heights, int totalRows, int contentHeight, int messageGap, int lineHeight, int viewY) {
+  _totalRows = totalRows < 0 ? 0 : totalRows;
+  _messageGap = messageGap < 0 ? 0 : messageGap;
+  _lineHeight = lineHeight < 1 ? 1 : lineHeight;
+  _contentHeight = contentHeight;
+  _viewY = viewY;
+  _threadHeight = 0;
+  _scrollOffset = 0;
+  _bottomMessageExceedsView = false;
+  if (_totalRows <= 0 || !heights) {
     showNewest();
     return;
   }
-  if (_scroll > _n - 1) _scroll = _n - 1;
-  if (_scroll < 0) _scroll = 0;
+  if (_bottomVisibleIndex > _totalRows - 1) _bottomVisibleIndex = _totalRows - 1;
+  if (_bottomVisibleIndex < 0) _bottomVisibleIndex = 0;
 
   fitVisibleMessages(heights);
   keepOldestInView(heights);
 
-  _thread_h = 0;
-  _scroll_from_top = 0;
-  for (int i = 0; i < _n; i++) {
-    _thread_h += heights[i];
-    if (i + 1 < _n) _thread_h += _gap;
-    if (i > _last) _scroll_from_top += heights[i] + _gap;
+  _threadHeight = 0;
+  _scrollOffset = 0;
+  for (int messageIndex = 0; messageIndex < _totalRows; messageIndex++) {
+    _threadHeight += heights[messageIndex];
+    if (messageIndex + 1 < _totalRows) _threadHeight += _messageGap;
+    if (messageIndex > _topVisibleIndex) _scrollOffset += heights[messageIndex] + _messageGap;
   }
-  if (_tall) _scroll_from_top += _line_scroll;
+  if (_bottomMessageExceedsView) _scrollOffset += _lineScrollPixels;
 }
 
 bool MessageThread::scrollUp() {
-  if (_line_scroll < _line_scroll_max) {
-    _line_scroll += _line_h;
-    if (_line_scroll > _line_scroll_max) _line_scroll = _line_scroll_max;
+  if (_lineScrollPixels < _lineScrollPixelsMax) {
+    _lineScrollPixels += _lineHeight;
+    if (_lineScrollPixels > _lineScrollPixelsMax) _lineScrollPixels = _lineScrollPixelsMax;
     return true;
   }
-  if (_n > 0 && !_tall && _last >= _n - 1) return true;
-  if (_n > 0 && _scroll >= _n - 1) return true;
-  _scroll++;
-  _line_scroll = 0;
+  if (_totalRows > 0 && !_bottomMessageExceedsView && _topVisibleIndex >= _totalRows - 1) return true;
+  if (_totalRows > 0 && _bottomVisibleIndex >= _totalRows - 1) return true;
+  _bottomVisibleIndex++;
+  _lineScrollPixels = 0;
   return true;
 }
 
 bool MessageThread::scrollDown() {
-  if (_line_scroll > 0) {
-    _line_scroll -= _line_h;
-    if (_line_scroll < 0) _line_scroll = 0;
+  if (_lineScrollPixels > 0) {
+    _lineScrollPixels -= _lineHeight;
+    if (_lineScrollPixels < 0) _lineScrollPixels = 0;
     return true;
   }
-  if (_scroll > 0) _scroll--;
+  if (_bottomVisibleIndex > 0) _bottomVisibleIndex--;
   return true;
 }
 
 int MessageThread::firstBubbleY() const {
-  return _tall ? (_view_y - _line_scroll) : _view_y;
+  return _bottomMessageExceedsView ? (_viewY - _lineScrollPixels) : _viewY;
 }
 
 void MessageThread::drawScrollbar(DisplayDriver& display) const {
-  ::drawScrollbar(display, _scroll_from_top, _thread_h, _view_y, _content_h);
+  ::drawScrollbar(display, _scrollOffset, _threadHeight, _viewY, _contentHeight);
 }

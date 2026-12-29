@@ -7,7 +7,7 @@ class UITask;
 
 class DisplaySettingsScreen : public TapUIScreen {
   UITask* _task;
-  SettingsList _list;
+  SettingsList _settingsList;
 
 public:
   explicit DisplaySettingsScreen(UITask* task) : _task(task) {}

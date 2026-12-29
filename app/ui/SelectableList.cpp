@@ -2,54 +2,56 @@
 #include "Scrollbar.h"
 
 void SelectableList::follow() {
-  if (_count <= 0) {
-    _sel = 0;
-    _scroll = 0;
+  if (_totalRows <= 0) {
+    _selectedIndex = 0;
+    _firstVisibleIndex = 0;
     return;
   }
-  if (_sel < 0) _sel = 0;
-  if (_sel >= _count) _sel = _count - 1;
-  if (_sel < _scroll) _scroll = _sel;
-  if (_sel >= _scroll + _visible) _scroll = _sel - _visible + 1;
-  int maxs = (_count > _visible) ? (_count - _visible) : 0;
-  if (_scroll < 0) _scroll = 0;
-  if (_scroll > maxs) _scroll = maxs;
+  if (_selectedIndex < 0) _selectedIndex = 0;
+  if (_selectedIndex >= _totalRows) _selectedIndex = _totalRows - 1;
+  if (_selectedIndex < _firstVisibleIndex) _firstVisibleIndex = _selectedIndex;
+  if (_selectedIndex >= _firstVisibleIndex + _visibleRowsCount) {
+    _firstVisibleIndex = _selectedIndex - _visibleRowsCount + 1;
+  }
+  int maxFirstVisibleIndex = (_totalRows > _visibleRowsCount) ? (_totalRows - _visibleRowsCount) : 0;
+  if (_firstVisibleIndex < 0) _firstVisibleIndex = 0;
+  if (_firstVisibleIndex > maxFirstVisibleIndex) _firstVisibleIndex = maxFirstVisibleIndex;
 }
 
 void SelectableList::resetSelection() {
-  _sel = 0;
-  _scroll = 0;
+  _selectedIndex = 0;
+  _firstVisibleIndex = 0;
 }
 
-void SelectableList::setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y) {
-  _count = totalRows < 0 ? 0 : totalRows;
-  _visible = visibleRowsCount < 1 ? 1 : visibleRowsCount;
-  _row_h = row_h < 1 ? 1 : row_h;
-  _view_y = view_y;
+void SelectableList::setViewport(int totalRows, int visibleRowsCount, int rowHeight, int viewY) {
+  _totalRows = totalRows < 0 ? 0 : totalRows;
+  _visibleRowsCount = visibleRowsCount < 1 ? 1 : visibleRowsCount;
+  _rowHeight = rowHeight < 1 ? 1 : rowHeight;
+  _viewY = viewY;
   follow();
 }
 
-bool SelectableList::moveSelection(int dir, bool wrap) {
-  if (_count <= 0) return false;
+bool SelectableList::moveSelection(int direction, bool wrap) {
+  if (_totalRows <= 0) return false;
   if (wrap) {
-    _sel = (_sel + dir) % _count;
-    if (_sel < 0) _sel += _count;
+    _selectedIndex = (_selectedIndex + direction) % _totalRows;
+    if (_selectedIndex < 0) _selectedIndex += _totalRows;
   } else {
-    _sel += dir;
+    _selectedIndex += direction;
   }
   follow();
   return true;
 }
 
-int SelectableList::indexAtY(int y) const {
-  if (_row_h <= 0 || y < _view_y) return -1;
-  int row = (y - _view_y) / _row_h;
-  if (row < 0 || row >= _visible) return -1;
-  int index = _scroll + row;
-  if (index < 0 || index >= _count) return -1;
+int SelectableList::indexAtY(int yPosition) const {
+  if (_rowHeight <= 0 || yPosition < _viewY) return -1;
+  int row = (yPosition - _viewY) / _rowHeight;
+  if (row < 0 || row >= _visibleRowsCount) return -1;
+  int index = _firstVisibleIndex + row;
+  if (index < 0 || index >= _totalRows) return -1;
   return index;
 }
 
 void SelectableList::drawScrollbar(DisplayDriver& display) const {
-  ::drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
+  ::drawScrollbar(display, _firstVisibleIndex * _rowHeight, _totalRows * _rowHeight, _viewY, _visibleRowsCount * _rowHeight);
 }

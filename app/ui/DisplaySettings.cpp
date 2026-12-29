@@ -16,8 +16,8 @@ static int settingsListBottom() {
 
 // Rows that fit in the settings window, not the total setting count.
 static int settingsVisibleRowsCount() {
-  int vis = (settingsListBottom() - SET_ROW_Y0) / SET_ROW_H;
-  return vis < 1 ? 1 : vis;
+  int visibleRowsCount = (settingsListBottom() - SET_ROW_Y0) / SET_ROW_H;
+  return visibleRowsCount < 1 ? 1 : visibleRowsCount;
 }
 
 static const char* keepDisplayLabel(KeepDisplayOn mode) {
@@ -65,7 +65,7 @@ static bool backHit(int16_t x, int16_t y) {
 }
 
 void DisplaySettingsScreen::open() {
-  _list.scrollToTop();
+  _settingsList.scrollToTop();
 }
 
 int DisplaySettingsScreen::render(DisplayDriver& display) {
@@ -77,8 +77,8 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   display.drawTextCentered(display.width() / 2, 8, "Display settings");
 
   const int visibleRowsCount = settingsVisibleRowsCount();
-  _list.setViewport(SET_TOTAL_ROWS, visibleRowsCount, SET_ROW_H, SET_ROW_Y0);
-  const int scroll_gutter = _list.needsScrollbar() ? 8 : 0;
+  _settingsList.setViewport(SET_TOTAL_ROWS, visibleRowsCount, SET_ROW_H, SET_ROW_Y0);
+  const int scrollGutter = _settingsList.needsScrollbar() ? 8 : 0;
 
   struct Row {
     const char* label;
@@ -106,26 +106,26 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   snprintf(rows[3].value, sizeof(rows[3].value), "%s",
            settings.showClock() ? "On" : "Off");
 
-  for (int row = 0; row < _list.visibleRowsCount(); row++) {
-    const int i = _list.firstVisibleIndex() + row;
-    if (i >= SET_TOTAL_ROWS) break;
-    const int y = SET_ROW_Y0 + row * SET_ROW_H;
+  for (int row = 0; row < _settingsList.visibleRowsCount(); row++) {
+    const int index = _settingsList.firstVisibleIndex() + row;
+    if (index >= SET_TOTAL_ROWS) break;
+    const int rowY = SET_ROW_Y0 + row * SET_ROW_H;
     display.setTextSize(1);
-    const int value_w = display.getTextWidth(rows[i].value) + 16;
-    const int label_w = display.width() - 24 - value_w - scroll_gutter;
+    const int valueWidth = display.getTextWidth(rows[index].value) + 16;
+    const int labelWidth = display.width() - 24 - valueWidth - scrollGutter;
     display.setColor(UIColor::primary_txt);
-    display.drawTextEllipsized(8, y + 4, label_w > 8 ? label_w : 8, rows[i].label);
-    if (rows[i].helper[0]) {
+    display.drawTextEllipsized(8, rowY + 4, labelWidth > 8 ? labelWidth : 8, rows[index].label);
+    if (rows[index].helper[0]) {
       display.setColor(UIColor::secondary_txt);
       display.setTextSize(0);
-      display.drawTextEllipsized(8, y + 24, label_w > 8 ? label_w : 8, rows[i].helper);
+      display.drawTextEllipsized(8, rowY + 24, labelWidth > 8 ? labelWidth : 8, rows[index].helper);
     }
-    drawValueBox(display, display.width() - 8 - scroll_gutter, y + 10, rows[i].value);
+    drawValueBox(display, display.width() - 8 - scrollGutter, rowY + 10, rows[index].value);
     display.setColor(UIColor::secondary_txt);
-    display.fillRect(8, y + SET_ROW_H - 2, display.width() - 16 - scroll_gutter, 1);
+    display.fillRect(8, rowY + SET_ROW_H - 2, display.width() - 16 - scrollGutter, 1);
   }
 
-  _list.drawScrollbar(display);
+  _settingsList.drawScrollbar(display);
 
   drawSettingsBack(display);
   return 500;
@@ -156,9 +156,9 @@ bool DisplaySettingsScreen::handleInput(char c) {
     _task->gotoHomeScreen();
     return true;
   }
-  _list.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
-  if (c == KEY_UP) return _list.scrollByRow(-1);
-  if (c == KEY_DOWN) return _list.scrollByRow(1);
+  _settingsList.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
+  if (c == KEY_UP) return _settingsList.scrollByRow(-1);
+  if (c == KEY_DOWN) return _settingsList.scrollByRow(1);
   return false;
 }
 
@@ -167,11 +167,11 @@ bool DisplaySettingsScreen::handleTap(int16_t lx, int16_t ly) {
     _task->gotoHomeScreen();
     return true;
   }
-  _list.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
+  _settingsList.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
   if (ly < settingsListBottom()) {
-    const int i = _list.indexAtY(ly);
-    if (i >= 0) applyRow(_task, i);
-    if (i >= 0) return true;
+    const int index = _settingsList.indexAtY(ly);
+    if (index >= 0) applyRow(_task, index);
+    if (index >= 0) return true;
   }
   return false;
 }

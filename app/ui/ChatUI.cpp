@@ -19,9 +19,9 @@ static int chatListBottom(int height) {
 }
 
 // Rows that fit in the chat list window, not the total chat count.
-static int chatVisibleRowsCount(int height, int row_h) {
-  int vis = (height - CHAT_LIST_Y0) / row_h;
-  return vis < 1 ? 1 : vis;
+static int chatVisibleRowsCount(int height, int rowHeight) {
+  int visibleRowsCount = (height - CHAT_LIST_Y0) / rowHeight;
+  return visibleRowsCount < 1 ? 1 : visibleRowsCount;
 }
 
 // One # for channels. Stored names that already start with # keep that single mark.
@@ -124,19 +124,19 @@ static bool formatMsgTime(UITask* task, uint32_t ts, char* out, size_t out_sz) {
   return true;
 }
 
-static int threadBubbleInnerW(int bubble_w) {
-  int inner = bubble_w - CHAT_BUBBLE_PAD * 2;
+static int threadBubbleInnerW(int bubbleWidth) {
+  int inner = bubbleWidth - CHAT_BUBBLE_PAD * 2;
   return inner < 8 ? 8 : inner;
 }
 
-static int threadBlockHeight(DisplayDriver& display, UITask* task, const ChatMsg& m, int text_w) {
+static int threadBlockHeight(DisplayDriver& display, UITask* task, const ChatMsg& message, int textWidth) {
   char sender[32];
-  const char* body = m.text;
-  threadSenderAndBody(task, m, sender, sizeof(sender), body);
+  const char* body = message.text;
+  threadSenderAndBody(task, message, sender, sizeof(sender), body);
   char filtered[UI_CHAT_MSG_LEN * 2 + 1];
   display.setTextSize(1);
   display.translateUTF8ToBlocks(filtered, body, sizeof(filtered));
-  int lines = wrappedLineCount(display, filtered, text_w);
+  int lines = wrappedLineCount(display, filtered, textWidth);
   if (lines < 1) lines = 1;
   return CHAT_BUBBLE_PAD + CHAT_META_H + 2 + lines * CHAT_LINE_H + CHAT_BUBBLE_PAD + CHAT_BUBBLE_GAP;
 }
@@ -197,24 +197,24 @@ static void drawChatBottomButtons(DisplayDriver& display, const char* action_lab
 
 void ChatsListScreen::open() {
   _task->chatStore().seedFromMesh(_task->getMesh());
-  _list.resetSelection();
+  _chatsList.resetSelection();
 }
 
 int ChatsListScreen::render(DisplayDriver& display) {
   ChatStore& store = _task->chatStore();
   int totalRows = store.listCount();
-  const int title_h = CHAT_TITLE_H;
-  const int text_y = (title_h > 16) ? 8 : 2;
+  const int titleHeight = CHAT_TITLE_H;
+  const int textY = (titleHeight > 16) ? 8 : 2;
 
   display.setColor(UIColor::title_bkg);
-  display.fillRect(0, 0, display.width(), title_h);
+  display.fillRect(0, 0, display.width(), titleHeight);
   display.setColor(UIColor::title_txt);
   display.setTextSize(1);
-  display.drawTextCentered(display.width() / 2, text_y, "Chats");
-  char tmp[16];
-  snprintf(tmp, sizeof(tmp), "%d", totalRows);
-  display.setCursor(display.width() - display.getTextWidth(tmp) - 6, text_y);
-  display.print(tmp);
+  display.drawTextCentered(display.width() / 2, textY, "Chats");
+  char countText[16];
+  snprintf(countText, sizeof(countText), "%d", totalRows);
+  display.setCursor(display.width() - display.getTextWidth(countText) - 6, textY);
+  display.print(countText);
 
   drawChatBackButton(display);
 
@@ -225,44 +225,44 @@ int ChatsListScreen::render(DisplayDriver& display) {
     return 1000;
   }
 
-  const int row_h = CHAT_LIST_ROW_H;
-  const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(display.height()), row_h);
-  const int list_y0 = CHAT_LIST_Y0;
-  _list.setViewport(totalRows, visibleRowsCount, row_h, list_y0);
-  const int scroll_gutter = _list.needsScrollbar() ? 8 : 0;
+  const int rowHeight = CHAT_LIST_ROW_H;
+  const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(display.height()), rowHeight);
+  const int listY = CHAT_LIST_Y0;
+  _chatsList.setViewport(totalRows, visibleRowsCount, rowHeight, listY);
+  const int scrollGutter = _chatsList.needsScrollbar() ? 8 : 0;
 
-  for (int row = 0; row < _list.visibleRowsCount(); row++) {
-    int i = _list.firstVisibleIndex() + row;
-    if (i >= totalRows) break;
-    const ChatListEntry* e = store.listEntry(i);
-    if (!e) break;
-    int y = list_y0 + row * row_h;
-    bool selected = (i == _list.selectedIndex());
+  for (int row = 0; row < _chatsList.visibleRowsCount(); row++) {
+    int index = _chatsList.firstVisibleIndex() + row;
+    if (index >= totalRows) break;
+    const ChatListEntry* entry = store.listEntry(index);
+    if (!entry) break;
+    int rowY = listY + row * rowHeight;
+    bool selected = (index == _chatsList.selectedIndex());
     if (selected) {
       // White bar with black text so the highlighted chat is obvious on the black panel.
       display.setColor(UIColor::primary_txt);
-      display.fillRect(0, y, display.width() - scroll_gutter, row_h);
+      display.fillRect(0, rowY, display.width() - scrollGutter, rowHeight);
       display.setColor(UIColor::window_bkg);
     } else {
       display.setColor(UIColor::primary_txt);
     }
 
     char label[40];
-    const char* tag = channelTag(e->kind, e->name);
-    if (e->unread > 0) {
-      snprintf(label, sizeof(label), "%s%s (%u)", tag, e->name, (unsigned)e->unread);
+    const char* tag = channelTag(entry->kind, entry->name);
+    if (entry->unread > 0) {
+      snprintf(label, sizeof(label), "%s%s (%u)", tag, entry->name, (unsigned)entry->unread);
     } else {
-      snprintf(label, sizeof(label), "%s%s", tag, e->name);
+      snprintf(label, sizeof(label), "%s%s", tag, entry->name);
     }
     char filtered[80];
     display.translateUTF8ToBlocks(filtered, label, sizeof(filtered));
     display.setTextSize(1);
-    const int text_row_y = y + (row_h - 19) / 2;
-    display.drawTextEllipsized(8, text_row_y, display.width() - 16 - scroll_gutter, filtered);
+    const int textRowY = rowY + (rowHeight - 19) / 2;
+    display.drawTextEllipsized(8, textRowY, display.width() - 16 - scrollGutter, filtered);
   }
 
   display.setTextSize(1);
-  _list.drawScrollbar(display);
+  _chatsList.drawScrollbar(display);
   return 500;
 }
 
@@ -274,16 +274,16 @@ bool ChatsListScreen::handleInput(char c) {
     return true;
   }
   if (totalRows <= 0) return false;
-  _list.setViewport(totalRows, chatVisibleRowsCount(chatListBottom(240), CHAT_LIST_ROW_H),
+  _chatsList.setViewport(totalRows, chatVisibleRowsCount(chatListBottom(240), CHAT_LIST_ROW_H),
                   CHAT_LIST_ROW_H, CHAT_LIST_Y0);
-  if (c == KEY_UP) return _list.moveSelection(-1, false);
-  if (c == KEY_DOWN) return _list.moveSelection(1, false);
-  if (c == KEY_PREV || c == KEY_LEFT) return _list.moveSelection(-1, true);
-  if (c == KEY_NEXT || c == KEY_RIGHT) return _list.moveSelection(1, true);
+  if (c == KEY_UP) return _chatsList.moveSelection(-1, false);
+  if (c == KEY_DOWN) return _chatsList.moveSelection(1, false);
+  if (c == KEY_PREV || c == KEY_LEFT) return _chatsList.moveSelection(-1, true);
+  if (c == KEY_NEXT || c == KEY_RIGHT) return _chatsList.moveSelection(1, true);
   if (c == KEY_ENTER || c == KEY_SELECT) {
-    const ChatListEntry* e = store.listEntry(_list.selectedIndex());
-    if (!e) return true;
-    _task->openChatThread(e->kind, e->pubkey_prefix, e->channel_idx, e->name);
+    const ChatListEntry* entry = store.listEntry(_chatsList.selectedIndex());
+    if (!entry) return true;
+    _task->openChatThread(entry->kind, entry->pubkey_prefix, entry->channel_idx, entry->name);
     return true;
   }
   return false;
@@ -308,15 +308,15 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
 
   if (lx < CHAT_SIDE_L) return handleInput(KEY_PREV);
   if (lx > CHAT_SIDE_R) return handleInput(KEY_NEXT);
-  const int screen_h = 240;
+  const int screenHeight = 240;
 
-  const int row_h = CHAT_LIST_ROW_H;
-  const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(screen_h), row_h);
-  _list.setViewport(totalRows, visibleRowsCount, row_h, CHAT_LIST_Y0);
-  int i = _list.indexAtY(ly);
-  if (i >= 0) {
+  const int rowHeight = CHAT_LIST_ROW_H;
+  const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(screenHeight), rowHeight);
+  _chatsList.setViewport(totalRows, visibleRowsCount, rowHeight, CHAT_LIST_Y0);
+  int index = _chatsList.indexAtY(ly);
+  if (index >= 0) {
     // A tap opens only the already highlighted row. Other rows stay unselected.
-    if (i != _list.selectedIndex()) return true;
+    if (index != _chatsList.selectedIndex()) return true;
     return handleInput(KEY_ENTER);
   }
   return false;
@@ -327,7 +327,7 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
 void ChatThreadScreen::open(uint8_t kind, const uint8_t* pubkey8, uint8_t channel_idx, const char* name) {
   _kind = kind;
   _channel_idx = channel_idx;
-  _thread.showNewest();
+  _messageThread.showNewest();
   if (pubkey8) memcpy(_pubkey, pubkey8, 8);
   else memset(_pubkey, 0, sizeof(_pubkey));
   _name[0] = 0;
@@ -409,18 +409,18 @@ static void drawWrappedBody(DisplayDriver& display, const char* text, int x, int
 int ChatThreadScreen::render(DisplayDriver& display) {
   static ChatMsg buf[UI_CHAT_HISTORY];
   int totalRows = _task->chatStore().collectThread(_kind, _pubkey, _channel_idx, buf, UI_CHAT_HISTORY);
-  const int title_h = CHAT_TITLE_H;
-  const int text_y = (title_h > 16) ? 8 : 2;
+  const int titleHeight = CHAT_TITLE_H;
+  const int textY = (titleHeight > 16) ? 8 : 2;
 
   display.setColor(UIColor::title_bkg);
-  display.fillRect(0, 0, display.width(), title_h);
+  display.fillRect(0, 0, display.width(), titleHeight);
   display.setColor(UIColor::title_txt);
   display.setTextSize(1);
   char title[36];
   snprintf(title, sizeof(title), "%s%s", channelTag(_kind, _name), _name);
   char filtered[72];
   display.translateUTF8ToBlocks(filtered, title, sizeof(filtered));
-  display.drawTextEllipsized(4, text_y, display.width() - 8, filtered);
+  display.drawTextEllipsized(4, textY, display.width() - 8, filtered);
 
   drawChatBottomButtons(display, "Write");
 
@@ -430,90 +430,90 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     return 800;
   }
 
-  const int list_y0 = CHAT_LIST_Y0;
-  const int content_bottom = chatListBottom(display.height());
-  const int content_h = content_bottom - list_y0;
+  const int listY = CHAT_LIST_Y0;
+  const int contentBottom = chatListBottom(display.height());
+  const int contentHeight = contentBottom - listY;
   display.setTextSize(1);
 
   // Width is settled after we know whether the scroll cue needs a gutter.
-  int bubble_w = display.width() - 8;
-  int text_w = threadBubbleInnerW(bubble_w);
+  int bubbleWidth = display.width() - 8;
+  int textWidth = threadBubbleInnerW(bubbleWidth);
 
   int heights[UI_CHAT_HISTORY];
-  for (int i = 0; i < totalRows; i++) {
-    heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
+  for (int messageIndex = 0; messageIndex < totalRows; messageIndex++) {
+    heights[messageIndex] = threadBlockHeight(display, _task, buf[messageIndex], textWidth);
   }
 
   // buf[0] is newest. The thread keeps the newest visible message at the bottom.
-  _thread.fitMessages(heights, totalRows, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
-  const bool needsScrollbar = _thread.needsScrollbar();
+  _messageThread.fitMessages(heights, totalRows, contentHeight, CHAT_BUBBLE_GAP, CHAT_LINE_H, listY);
+  const bool needsScrollbar = _messageThread.needsScrollbar();
   if (needsScrollbar) {
-    bubble_w = display.width() - 12;
-    text_w = threadBubbleInnerW(bubble_w);
-    for (int i = 0; i < totalRows; i++) {
-      heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
+    bubbleWidth = display.width() - 12;
+    textWidth = threadBubbleInnerW(bubbleWidth);
+    for (int messageIndex = 0; messageIndex < totalRows; messageIndex++) {
+      heights[messageIndex] = threadBlockHeight(display, _task, buf[messageIndex], textWidth);
     }
-    _thread.fitMessages(heights, totalRows, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
+    _messageThread.fitMessages(heights, totalRows, contentHeight, CHAT_BUBBLE_GAP, CHAT_LINE_H, listY);
   }
 
-  const bool tall = _thread.bottomMessageExceedsView();
-  const int top = _thread.topVisibleIndex();
+  const bool bottomMessageExceedsView = _messageThread.bottomMessageExceedsView();
+  const int topVisibleIndex = _messageThread.topVisibleIndex();
   // Start the first bubble just under the title so short threads do not leave
   // a large empty gap under the title.
-  int y = _thread.firstBubbleY();
+  int bubbleY = _messageThread.firstBubbleY();
 
   // Older messages above, newer below. Full-width bubbles, not left/right aligned.
-  for (int i = top; i >= _thread.bottomVisibleIndex(); i--) {
-    const ChatMsg& m = buf[i];
+  for (int messageIndex = topVisibleIndex; messageIndex >= _messageThread.bottomVisibleIndex(); messageIndex--) {
+    const ChatMsg& message = buf[messageIndex];
     char sender[32];
-    const char* body = m.text;
-    threadSenderAndBody(_task, m, sender, sizeof(sender), body);
+    const char* body = message.text;
+    threadSenderAndBody(_task, message, sender, sizeof(sender), body);
     char sender_f[64];
     display.translateUTF8ToBlocks(sender_f, sender, sizeof(sender_f));
     char body_f[UI_CHAT_MSG_LEN * 2 + 1];
     display.setTextSize(1);
     display.translateUTF8ToBlocks(body_f, body, sizeof(body_f));
-    int body_lines = wrappedLineCount(display, body_f, text_w);
-    if (body_lines < 1) body_lines = 1;
-    const int bubble_h = CHAT_BUBBLE_PAD + CHAT_META_H + 2 + body_lines * CHAT_LINE_H + CHAT_BUBBLE_PAD;
+    int bodyLines = wrappedLineCount(display, body_f, textWidth);
+    if (bodyLines < 1) bodyLines = 1;
+    const int bubbleHeight = CHAT_BUBBLE_PAD + CHAT_META_H + 2 + bodyLines * CHAT_LINE_H + CHAT_BUBBLE_PAD;
 
     display.setColor(UIColor::primary_txt);
-    if (!tall) {
-      tapDisp(display).drawRoundRect(4, y, bubble_w, bubble_h, CHAT_BUBBLE_R);
+    if (!bottomMessageExceedsView) {
+      tapDisp(display).drawRoundRect(4, bubbleY, bubbleWidth, bubbleHeight, CHAT_BUBBLE_R);
     } else {
       // Keep the outline inside the thread area so it does not cover the buttons.
-      int top = y < list_y0 ? list_y0 : y;
-      int bot = y + bubble_h;
-      if (bot > content_bottom) bot = content_bottom;
-      if (bot > top) display.drawRect(4, top, bubble_w, bot - top);
+      int clipTop = bubbleY < listY ? listY : bubbleY;
+      int clipBottom = bubbleY + bubbleHeight;
+      if (clipBottom > contentBottom) clipBottom = contentBottom;
+      if (clipBottom > clipTop) display.drawRect(4, clipTop, bubbleWidth, clipBottom - clipTop);
     }
 
     char time_s[8];
-    const bool have_time = formatMsgTime(_task, m.timestamp, time_s, sizeof(time_s));
+    const bool have_time = formatMsgTime(_task, message.timestamp, time_s, sizeof(time_s));
     display.setTextSize(0);
-    int time_w = have_time ? display.getTextWidth(time_s) : 0;
-    const int name_w = text_w - (have_time ? time_w + 6 : 0);
-    const int meta_y = y + CHAT_BUBBLE_PAD;
-    if (!tall || (meta_y >= list_y0 && meta_y + CHAT_META_H <= content_bottom)) {
-      display.drawTextEllipsized(4 + CHAT_BUBBLE_PAD, meta_y, name_w > 8 ? name_w : text_w, sender_f);
+    int timeWidth = have_time ? display.getTextWidth(time_s) : 0;
+    const int nameWidth = textWidth - (have_time ? timeWidth + 6 : 0);
+    const int metaY = bubbleY + CHAT_BUBBLE_PAD;
+    if (!bottomMessageExceedsView || (metaY >= listY && metaY + CHAT_META_H <= contentBottom)) {
+      display.drawTextEllipsized(4 + CHAT_BUBBLE_PAD, metaY, nameWidth > 8 ? nameWidth : textWidth, sender_f);
       if (have_time) {
-        display.setCursor(4 + bubble_w - CHAT_BUBBLE_PAD - time_w, meta_y);
+        display.setCursor(4 + bubbleWidth - CHAT_BUBBLE_PAD - timeWidth, metaY);
         display.print(time_s);
       }
     }
 
     display.setTextSize(1);
-    const int body_y = y + CHAT_BUBBLE_PAD + CHAT_META_H + 2;
-    if (!tall) {
-      display.setCursor(4 + CHAT_BUBBLE_PAD, body_y);
-      display.printWordWrap(body_f, text_w);
+    const int bodyY = bubbleY + CHAT_BUBBLE_PAD + CHAT_META_H + 2;
+    if (!bottomMessageExceedsView) {
+      display.setCursor(4 + CHAT_BUBBLE_PAD, bodyY);
+      display.printWordWrap(body_f, textWidth);
     } else {
-      drawWrappedBody(display, body_f, 4 + CHAT_BUBBLE_PAD, body_y, text_w, list_y0, content_bottom);
+      drawWrappedBody(display, body_f, 4 + CHAT_BUBBLE_PAD, bodyY, textWidth, listY, contentBottom);
     }
-    y += bubble_h + CHAT_BUBBLE_GAP;
+    bubbleY += bubbleHeight + CHAT_BUBBLE_GAP;
   }
 
-  _thread.drawScrollbar(display);
+  _messageThread.drawScrollbar(display);
   return 600;
 }
 
@@ -522,8 +522,8 @@ bool ChatThreadScreen::handleInput(char c) {
     _task->openChatsList();
     return true;
   }
-  if (c == KEY_PREV || c == KEY_LEFT || c == KEY_UP) return _thread.scrollUp();
-  if (c == KEY_NEXT || c == KEY_RIGHT || c == KEY_DOWN) return _thread.scrollDown();
+  if (c == KEY_PREV || c == KEY_LEFT || c == KEY_UP) return _messageThread.scrollUp();
+  if (c == KEY_NEXT || c == KEY_RIGHT || c == KEY_DOWN) return _messageThread.scrollDown();
   if (c == KEY_ENTER || c == KEY_SELECT) {
     _task->openChatCompose();
     return true;

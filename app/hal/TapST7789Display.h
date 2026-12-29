@@ -16,17 +16,17 @@ class TapST7789Display : public DisplayDriver {
 
   float scaleX() const;
   float scaleY() const;
-  void fillPanelRect(int x, int y, int w, int h);
-  void fillPanelRgb(int x, int y, int w, int h, ColorVal c);
+  void fillPanelRect(int panelX, int panelY, int width, int height);
+  void fillPanelRgb(int panelX, int panelY, int width, int height, ColorVal color);
 
   bool i2c_probe(TwoWire& wire, uint8_t addr);
 public:
   // Layout coordinate to panel pixel.
-  int mapX(int x) const;
-  int mapY(int y) const;
+  int mapX(int layoutX) const;
+  int mapY(int layoutY) const;
   // Layout width or height to panel pixels.
-  int mapW(int w) const;
-  int mapH(int h) const;
+  int mapW(int layoutWidth) const;
+  int mapH(int layoutHeight) const;
 
   // WisMesh TAP V1 / RAK14014: native 240x320 panel driven landscape as 320x240 full-bleed.
   // (240x135 letterboxing left uninitialized RAM noise around a centered UI.)
@@ -50,9 +50,9 @@ public:
   void drawRoundRect(int x, int y, int w, int h, int radius);
   void fillCircle(int x, int y, int radius);
   // Fills a rectangle in panel pixels, using the current color.
-  void fillRectNative(int x, int y, int w, int h);
+  void fillRectNative(int panelX, int panelY, int width, int height);
   // Fills a rectangle in panel pixels with an RGB color, without a frame flush.
-  void fillRgbNative(int x, int y, int w, int h, ColorVal c);
+  void fillRgbNative(int panelX, int panelY, int width, int height, ColorVal color);
   void drawCompassRose(int cx, int cy, int radius, bool valid, float headingDeg);
   void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override;
   uint16_t getTextWidth(const char* str) override;
@@ -69,5 +69,5 @@ private:
   // Rect: x,y,w,h. Circle: x,y = center, w = radius, h unused.
   struct RgbOverlay { uint8_t kind; uint16_t x, y, w, h, rgb; };
   RgbOverlay _rgb_overlay[kMaxRgbOverlay];
-  uint8_t _rgb_overlay_n = 0;
+  uint8_t _rgbOverlayCount = 0;
 };

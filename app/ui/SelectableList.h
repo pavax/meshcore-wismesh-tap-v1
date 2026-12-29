@@ -5,12 +5,12 @@
 // Chats. Swipe and keys move the selection, and the list follows.
 // A tap opens only the already selected row.
 class SelectableList {
-  int _sel = 0;
-  int _scroll = 0;
-  int _count = 0;
-  int _visible = 1;
-  int _row_h = 1;
-  int _view_y = 0;
+  int _selectedIndex = 0;
+  int _firstVisibleIndex = 0;
+  int _totalRows = 0;
+  int _visibleRowsCount = 1;
+  int _rowHeight = 1;
+  int _viewY = 0;
 
   void follow();
 
@@ -18,21 +18,21 @@ public:
   // Selects the first chat and returns the list to the top.
   void resetSelection();
   // Sets the total rows and the visible row count, then keeps the selection on screen.
-  void setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y);
-  // Moves the selection by dir. wrap continues from the other end.
-  bool moveSelection(int dir, bool wrap);
+  void setViewport(int totalRows, int visibleRowsCount, int rowHeight, int viewY);
+  // Moves the selection by direction. wrap continues from the other end.
+  bool moveSelection(int direction, bool wrap);
   // Index of the selected item.
-  int selectedIndex() const { return _sel; }
+  int selectedIndex() const { return _selectedIndex; }
   // Index of the first visible item.
-  int firstVisibleIndex() const { return _scroll; }
+  int firstVisibleIndex() const { return _firstVisibleIndex; }
   // Rows that fit in the window, not the number of list items.
-  int visibleRowsCount() const { return _visible; }
+  int visibleRowsCount() const { return _visibleRowsCount; }
   // Total rows in the list, not the rows that fit on screen.
-  int totalRows() const { return _count; }
+  int totalRows() const { return _totalRows; }
   // True when the list has more rows than fit, so it needs a scrollbar.
-  bool needsScrollbar() const { return _count > _visible; }
-  // Item under y, or -1 if y is outside the visible rows.
-  int indexAtY(int y) const;
+  bool needsScrollbar() const { return _totalRows > _visibleRowsCount; }
+  // Item under yPosition, or -1 if yPosition is outside the visible rows.
+  int indexAtY(int yPosition) const;
   // Draws the scrollbar for the current window.
   void drawScrollbar(DisplayDriver& display) const;
 };

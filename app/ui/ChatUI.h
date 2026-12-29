@@ -12,7 +12,7 @@ class UITask;
 
 class ChatsListScreen : public TapUIScreen {
   UITask* _task;
-  SelectableList _list;
+  SelectableList _chatsList;
 
 public:
   explicit ChatsListScreen(UITask* task) : _task(task) {}
@@ -28,7 +28,7 @@ class ChatThreadScreen : public TapUIScreen {
   uint8_t _channel_idx;
   uint8_t _pubkey[8];
   char _name[UI_CHAT_NAME_LEN];
-  MessageThread _thread;
+  MessageThread _messageThread;
 
 public:
   explicit ChatThreadScreen(UITask* task)

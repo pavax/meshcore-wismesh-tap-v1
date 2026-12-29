@@ -159,12 +159,12 @@ class HomeScreen : public TapUIScreen {
   uint32_t _shutdown_armed_ms;   // when armed (auto-cancel after timeout)
   int recent_next_idx;
   AdvertPath recent[UI_RECENT_LIST_SIZE];
-  ContentList recent_list;
+  ContentList recentList;
   DiscoveredNode discovered[DISCOVERED_NODES_TABLE_SIZE]; // not circular, latest discovered nodes are not kept
   uint32_t disc_node_req_tag = 0;
   uint32_t disc_nodes_count = 0;
   uint32_t discovery_req_time = 0;
-  ContentList disc_list;
+  ContentList discoverList;
 
   // Last drawn Aktion button hit box (logical coords); tapping it = KEY_ENTER.
   bool _aktion_hit = false;
@@ -172,8 +172,8 @@ class HomeScreen : public TapUIScreen {
 
   // Battery fill geom from last full render — charge breath patches via fillRgbNative
   // so Home's heavy mono content (clock/date/% ) is not flushed every tick.
-  bool _batt_fill_ok = false;
-  int16_t _batt_fx = 0, _batt_fy = 0, _batt_fh = 0, _batt_fmax = 0, _batt_fill = -1;
+  bool _batteryFillReady = false;
+  int16_t _batteryFillX = 0, _batteryFillY = 0, _batteryFillHeight = 0, _batteryFillMaxWidth = 0, _batteryFillWidth = -1;
   uint32_t _next_charge_breath_ms = 0;
   static constexpr ColorVal kChargeGreen = (ColorVal)0x2D6B;
 
@@ -286,12 +286,12 @@ class HomeScreen : public TapUIScreen {
     const int cap_y = iconY + (iconHeight - cap_h) / 2;
     display.fillRect(iconX + iconWidth, cap_y, 1, cap_h);
     // Remember fill rect for overlay-only breath ticks (no full Home mono flush).
-    _batt_fx = (int16_t)(iconX + 1);
-    _batt_fy = (int16_t)(iconY + 1);
-    _batt_fh = (int16_t)(iconHeight - 2);
-    _batt_fmax = (int16_t)maxFill;
-    _batt_fill = (int16_t)fillWidth;
-    _batt_fill_ok = (_batt_fh > 0 && _batt_fmax > 0);
+    _batteryFillX = (int16_t)(iconX + 1);
+    _batteryFillY = (int16_t)(iconY + 1);
+    _batteryFillHeight = (int16_t)(iconHeight - 2);
+    _batteryFillMaxWidth = (int16_t)maxFill;
+    _batteryFillWidth = (int16_t)fillWidth;
+    _batteryFillReady = (_batteryFillHeight > 0 && _batteryFillMaxWidth > 0);
 
     // GPS globe / BT rune only while that radio is active (no dimmed off-state).
     // y=0: ST7789 centers 8x8 chrome in the title strip (avoids tip clipping).
@@ -331,56 +331,56 @@ public:
   // page-dot overlays stay put. Fast full-frame charge ticks made the rightmost
   // dots blink (wide mono dirty region restored overlays left→right).
   void pulseChargeBreath(DisplayDriver& display) {
-    if (!_batt_fill_ok || !board.isExternalPowered()) return;
+    if (!_batteryFillReady || !board.isExternalPowered()) return;
 #ifndef BATT_MIN_MILLIVOLTS
   #define BATT_MIN_MILLIVOLTS 3000
 #endif
 #ifndef BATT_MAX_MILLIVOLTS
   #define BATT_MAX_MILLIVOLTS 4200
 #endif
-    uint16_t mv = _task->getBattMilliVolts();
-    int pct = ((int)mv - BATT_MIN_MILLIVOLTS) * 100 /
+    uint16_t milliVolts = _task->getBattMilliVolts();
+    int percent = ((int)milliVolts - BATT_MIN_MILLIVOLTS) * 100 /
               (BATT_MAX_MILLIVOLTS - BATT_MIN_MILLIVOLTS);
-    if (pct < 0) pct = 0;
-    if (pct > 100) pct = 100;
-    int fillWidth = (pct * _batt_fmax) / 100;
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+    int fillWidth = (percent * _batteryFillMaxWidth) / 100;
     if (fillWidth < 0) fillWidth = 0;
-    if (fillWidth > _batt_fmax) fillWidth = _batt_fmax;
+    if (fillWidth > _batteryFillMaxWidth) fillWidth = _batteryFillMaxWidth;
     const int BATT_FULL_PCT = 95;
-    if (pct >= BATT_FULL_PCT) {
-      fillWidth = _batt_fmax;
+    if (percent >= BATT_FULL_PCT) {
+      fillWidth = _batteryFillMaxWidth;
     } else {
       const uint32_t period = 2800;
-      const int soft_span = 2;
-      int peak = fillWidth + soft_span;
-      if (peak > _batt_fmax) peak = _batt_fmax;
-      uint32_t t = millis() % period;
+      const int softSpan = 2;
+      int peak = fillWidth + softSpan;
+      if (peak > _batteryFillMaxWidth) peak = _batteryFillMaxWidth;
+      uint32_t elapsed = millis() % period;
       uint32_t half = period / 2;
       int span = peak - fillWidth;
       if (span >= 1) {
-        if (t < half) fillWidth = fillWidth + (int)((span * t) / half);
-        else fillWidth = peak - (int)((span * (t - half)) / half);
+        if (elapsed < half) fillWidth = fillWidth + (int)((span * elapsed) / half);
+        else fillWidth = peak - (int)((span * (elapsed - half)) / half);
       }
     }
-    if (fillWidth == _batt_fill) return;
-    // fillRect paints [mapX(fx), mapX(fx)+mapW(w)). Patch that same span so
+    if (fillWidth == _batteryFillWidth) return;
+    // fillRect paints [mapX(fillX), mapX(fillX)+mapW(width)). Patch that same span so
     // an odd logical width does not leave a one-pixel hole at scale 2.5.
     TapST7789Display& tap = tapDisp(display);
-    const int px0 = tap.mapX(_batt_fx);
-    const int py = tap.mapY(_batt_fy);
-    const int ph = tap.mapH(_batt_fh);
-    const int old_end = px0 + tap.mapW(_batt_fill);
-    const int new_end = px0 + tap.mapW(fillWidth);
-    if (fillWidth < _batt_fill) {
-      tap.fillRgbNative(new_end, py, old_end - new_end, ph, UIColor::window_bkg);
+    const int fillStartX = tap.mapX(_batteryFillX);
+    const int fillY = tap.mapY(_batteryFillY);
+    const int fillHeight = tap.mapH(_batteryFillHeight);
+    const int oldEnd = fillStartX + tap.mapW(_batteryFillWidth);
+    const int newEnd = fillStartX + tap.mapW(fillWidth);
+    if (fillWidth < _batteryFillWidth) {
+      tap.fillRgbNative(newEnd, fillY, oldEnd - newEnd, fillHeight, UIColor::window_bkg);
     } else {
-      tap.fillRgbNative(old_end, py, new_end - old_end, ph, kChargeGreen);
+      tap.fillRgbNative(oldEnd, fillY, newEnd - oldEnd, fillHeight, kChargeGreen);
     }
-    _batt_fill = (int16_t)fillWidth;
+    _batteryFillWidth = (int16_t)fillWidth;
   }
 
   bool chargeBreathDue() const {
-    return _batt_fill_ok && board.isExternalPowered() &&
+    return _batteryFillReady && board.isExternalPowered() &&
            (int32_t)(millis() - _next_charge_breath_ms) >= 0;
   }
 
@@ -391,49 +391,49 @@ public:
 
   // Total recent adverts, not the rows that fit on screen.
   int recentTotalRows() const {
-    int n = 0;
-    for (int i = 0; i < UI_RECENT_LIST_SIZE; i++) {
-      if (recent[i].name[0] != 0) n++;
+    int totalRows = 0;
+    for (int slot = 0; slot < UI_RECENT_LIST_SIZE; slot++) {
+      if (recent[slot].name[0] != 0) totalRows++;
     }
-    return n;
+    return totalRows;
   }
 
   ContentList* activeList() {
-    if (_page == HomePage::RECENT) return &recent_list;
-    if (_page == HomePage::DISCOVERY) return &disc_list;
+    if (_page == HomePage::RECENT) return &recentList;
+    if (_page == HomePage::DISCOVERY) return &discoverList;
     return NULL;
   }
 
   const AdvertPath* recentAt(int index) const {
     int seen = 0;
-    for (int i = 0, k = recent_next_idx; i < UI_RECENT_LIST_SIZE; i++, k = (k + 1) % UI_RECENT_LIST_SIZE) {
-      if (recent[k].name[0] == 0) continue;
-      if (seen == index) return &recent[k];
+    for (int step = 0, slot = recent_next_idx; step < UI_RECENT_LIST_SIZE; step++, slot = (slot + 1) % UI_RECENT_LIST_SIZE) {
+      if (recent[slot].name[0] == 0) continue;
+      if (seen == index) return &recent[slot];
       seen++;
     }
     return NULL;
   }
 
   bool openContact(const uint8_t* pubkey8, const char* name) {
-    ContactInfo* c = _task->getMesh() ? _task->getMesh()->lookupContactByPubKey(pubkey8, 8) : NULL;
-    if (!c) {
+    ContactInfo* contact = _task->getMesh() ? _task->getMesh()->lookupContactByPubKey(pubkey8, 8) : NULL;
+    if (!contact) {
       _task->showAlert("Unknown contact", 1200);
       return true;
     }
-    _task->openChatThread(CHAT_KIND_DM, c->id.pub_key, 0, c->name[0] ? c->name : name);
+    _task->openChatThread(CHAT_KIND_DM, contact->id.pub_key, 0, contact->name[0] ? contact->name : name);
     return true;
   }
 
   bool openListItem(int index) {
     if (_page == HomePage::RECENT) {
-      const AdvertPath* a = recentAt(index);
-      if (!a) return false;
-      return openContact(a->pubkey, a->name);
+      const AdvertPath* advert = recentAt(index);
+      if (!advert) return false;
+      return openContact(advert->pubkey, advert->name);
     }
     if (_page == HomePage::DISCOVERY) {
       if (index < 0 || index >= (int)disc_nodes_count) return false;
-      const DiscoveredNode* a = &discovered[index];
-      return openContact(a->pubkey_prefix, a->name);
+      const DiscoveredNode* node = &discovered[index];
+      return openContact(node->pubkey_prefix, node->name);
     }
     return false;
   }
@@ -475,7 +475,7 @@ public:
     _task->getMesh()->getRNG()->random((uint8_t *) &disc_node_req_tag, 4);  // generate random tag
     memcpy(&cmd_bytes[2], &disc_node_req_tag, 4);
     disc_nodes_count = 0;
-    disc_list.scrollToTop();
+    discoverList.scrollToTop();
     mesh::Packet* req = _task->getMesh()->createControlData(cmd_bytes, sizeof(cmd_bytes));
     if (req) {
       _task->getMesh()->sendZeroHop(req);
@@ -665,19 +665,19 @@ public:
       }
     } else if (_page == HomePage::RECENT) {
       display.setColor(UIColor::primary_txt);
-      const int row_h = 9;
-      const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
-      const int list_bottom = display.height() - 1;
-      int visibleRowsCount = (list_bottom - list_y0) / row_h;
+      const int rowHeight = 9;
+      const int listY = UI_DOTS_Y + 5;  // clear page dots
+      const int listBottom = display.height() - 1;
+      int visibleRowsCount = (listBottom - listY) / rowHeight;
       if (visibleRowsCount < 1) visibleRowsCount = 1;
       int totalRows = recentTotalRows();
-      recent_list.setViewport(totalRows, visibleRowsCount, row_h, list_y0);
-      const int scroll_gutter = recent_list.needsScrollbar() ? 3 : 0;
-      int y = list_y0;
-      for (int row = 0; row < recent_list.visibleRowsCount(); row++) {
-        const AdvertPath* a = recentAt(recent_list.firstVisibleIndex() + row);
-        if (!a) break;
-        int secs = _rtc->getCurrentTime() - a->recv_timestamp;
+      recentList.setViewport(totalRows, visibleRowsCount, rowHeight, listY);
+      const int scrollGutter = recentList.needsScrollbar() ? 3 : 0;
+      int rowY = listY;
+      for (int row = 0; row < recentList.visibleRowsCount(); row++) {
+        const AdvertPath* advert = recentAt(recentList.firstVisibleIndex() + row);
+        if (!advert) break;
+        int secs = _rtc->getCurrentTime() - advert->recv_timestamp;
         if (secs < 60) {
           sprintf(tmp, "%ds", secs);
         } else if (secs < 60*60) {
@@ -686,20 +686,20 @@ public:
           sprintf(tmp, "%dh", secs / (60*60));
         }
 
-        int timestamp_width = display.getTextWidth(tmp);
-        int max_name_width = display.width() - timestamp_width - 1 - scroll_gutter;
+        int timestampWidth = display.getTextWidth(tmp);
+        int maxNameWidth = display.width() - timestampWidth - 1 - scrollGutter;
 
-        char filtered_recent_name[sizeof(a->name) * 2];
-        display.translateUTF8ToBlocks(filtered_recent_name, a->name, sizeof(filtered_recent_name));
-        display.drawTextEllipsized(0, y, max_name_width, filtered_recent_name);
-        display.setCursor(display.width() - timestamp_width - 1 - scroll_gutter, y);
+        char filteredRecentName[sizeof(advert->name) * 2];
+        display.translateUTF8ToBlocks(filteredRecentName, advert->name, sizeof(filteredRecentName));
+        display.drawTextEllipsized(0, rowY, maxNameWidth, filteredRecentName);
+        display.setCursor(display.width() - timestampWidth - 1 - scrollGutter, rowY);
         display.print(tmp);
-        y += row_h;
+        rowY += rowHeight;
       }
       if (totalRows == 0) {
         display.drawTextCentered(display.width() / 2, 32, "No recent adverts");
       } else {
-        recent_list.drawScrollbar(display);
+        recentList.drawScrollbar(display);
       }
     } else if (_page == HomePage::CHATS) {
       // Page name already in status bar — body is unread count + Aktion only.
@@ -831,44 +831,44 @@ public:
       const bool searching = millis() < discovery_req_time + 5000;
       display.setColor(UIColor::primary_txt);
       // Dense rows + one-line bottom Aktion → ~4 visible entries on 128×64.
-      const int row_h = 9;
-      const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
-      const int list_bottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
-      int visibleRowsCount = (list_bottom - list_y0) / row_h;
+      const int rowHeight = 9;
+      const int listY = UI_DOTS_Y + 5;  // clear page dots
+      const int listBottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
+      int visibleRowsCount = (listBottom - listY) / rowHeight;
       if (visibleRowsCount < 1) visibleRowsCount = 1;
-      disc_list.setViewport(totalRows, visibleRowsCount, row_h, list_y0);
-      const int scroll_gutter = disc_list.needsScrollbar() ? 3 : 0;
-      int y = list_y0;
-      for (int row = 0; row < disc_list.visibleRowsCount(); row++) {
-        int i = disc_list.firstVisibleIndex() + row;
-        if (i >= totalRows) break;
+      discoverList.setViewport(totalRows, visibleRowsCount, rowHeight, listY);
+      const int scrollGutter = discoverList.needsScrollbar() ? 3 : 0;
+      int rowY = listY;
+      for (int row = 0; row < discoverList.visibleRowsCount(); row++) {
+        int index = discoverList.firstVisibleIndex() + row;
+        if (index >= totalRows) break;
         char name[32];
-        auto a = &discovered[i];
-        if ((a->name[0] == 0) || !_node_prefs->ui_nd_name) {
-          mesh::Utils::toHex(name, a->pubkey_prefix, 4);
+        auto node = &discovered[index];
+        if ((node->name[0] == 0) || !_node_prefs->ui_nd_name) {
+          mesh::Utils::toHex(name, node->pubkey_prefix, 4);
         } else {
-          strncpy(name, a->name, 32);
+          strncpy(name, node->name, 32);
         }
-        char filtered_name[sizeof(name) * 2];
-        char snr_s[12];
+        char filteredName[sizeof(name) * 2];
+        char snrText[12];
         if (strlen(name) <= 8) { // display snr_o
-          sprintf(snr_s, "%02.1f>%02.1f", a->snr_out, a->snr_in);
+          sprintf(snrText, "%02.1f>%02.1f", node->snr_out, node->snr_in);
         } else {
-          sprintf(snr_s, "%02.1f", a->snr_in);
+          sprintf(snrText, "%02.1f", node->snr_in);
         }
-        int snr_width = display.getTextWidth(snr_s);
-        int max_name_width = display.width() - snr_width - 1 - scroll_gutter;
-        display.translateUTF8ToBlocks(filtered_name, name, sizeof(filtered_name));
-        display.drawTextEllipsized(0, y, max_name_width, filtered_name);
-        display.setCursor(display.width() - snr_width - 1 - scroll_gutter, y);
-        display.print(snr_s);
-        y += row_h;
+        int snrWidth = display.getTextWidth(snrText);
+        int maxNameWidth = display.width() - snrWidth - 1 - scrollGutter;
+        display.translateUTF8ToBlocks(filteredName, name, sizeof(filteredName));
+        display.drawTextEllipsized(0, rowY, maxNameWidth, filteredName);
+        display.setCursor(display.width() - snrWidth - 1 - scrollGutter, rowY);
+        display.print(snrText);
+        rowY += rowHeight;
       }
       if (totalRows == 0 && !searching) {
         display.setColor(UIColor::secondary_txt);
         display.drawTextCentered(display.width() / 2, 28, "No nodes yet");
       } else {
-        disc_list.drawScrollbar(display);
+        discoverList.drawScrollbar(display);
       }
       if (searching) {
         return 1000; // more frequent updates just after req
@@ -934,14 +934,14 @@ public:
       return true;
     }
     if (c == KEY_UP || c == KEY_DOWN) {
-      ContentList* list = activeList();
-      if (!list) return false;
+      ContentList* contentList = activeList();
+      if (!contentList) return false;
       if (_page == HomePage::RECENT) {
-        list->setViewport(recentTotalRows(), list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
+        contentList->setViewport(recentTotalRows(), contentList->visibleRowsCount(), 9, UI_DOTS_Y + 5);
       } else {
-        list->setViewport((int)disc_nodes_count, list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
+        contentList->setViewport((int)disc_nodes_count, contentList->visibleRowsCount(), 9, UI_DOTS_Y + 5);
       }
-      return list->scrollByRow(c == KEY_UP ? -1 : 1);
+      return contentList->scrollByRow(c == KEY_UP ? -1 : 1);
     }
     // Title/select = rename; center on home MSG = open chats
     if (c == KEY_SELECT && _page == HomePage::FIRST) {
@@ -1045,8 +1045,8 @@ public:
       return handleInput(KEY_ENTER);
 
     if (_page == HomePage::RECENT || _page == HomePage::DISCOVERY) {
-      ContentList* list = activeList();
-      int index = list ? list->indexAtY(ly) : -1;
+      ContentList* contentList = activeList();
+      int index = contentList ? contentList->indexAtY(ly) : -1;
       if (index >= 0) return openListItem(index);
       return false;
     }

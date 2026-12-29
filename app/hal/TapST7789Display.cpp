@@ -25,10 +25,10 @@
 
 float TapST7789Display::scaleX() const { return _native ? 1.f : (float)SCALE_X; }
 float TapST7789Display::scaleY() const { return _native ? 1.f : (float)SCALE_Y; }
-int TapST7789Display::mapX(int x) const { return (int)(x * scaleX() + X_OFFSET); }
-int TapST7789Display::mapY(int y) const { return (int)(y * scaleY() + Y_OFFSET); }
-int TapST7789Display::mapW(int w) const { return _native ? w : (int)(w * SCALE_X); }
-int TapST7789Display::mapH(int h) const { return _native ? h : (int)(h * SCALE_Y); }
+int TapST7789Display::mapX(int layoutX) const { return (int)(layoutX * scaleX() + X_OFFSET); }
+int TapST7789Display::mapY(int layoutY) const { return (int)(layoutY * scaleY() + Y_OFFSET); }
+int TapST7789Display::mapW(int layoutWidth) const { return _native ? layoutWidth : (int)(layoutWidth * SCALE_X); }
+int TapST7789Display::mapH(int layoutHeight) const { return _native ? layoutHeight : (int)(layoutHeight * SCALE_Y); }
 
 void TapST7789Display::setNativePixels(bool enabled) {
   _native = enabled;
@@ -169,7 +169,7 @@ void TapST7789Display::startFrame(ColorVal bkg) {
   display.clear();  // TODO: use bkg
   setColor(UIColor::primary_txt);
   display.setFont(ArialMT_Plain_16);
-  _rgb_overlay_n = 0;
+  _rgbOverlayCount = 0;
 }
 
 void TapST7789Display::setTextSize(int sz) {
@@ -291,15 +291,15 @@ void TapST7789Display::printWordWrap(const char* str, int max_width) {
   display.drawStringMaxWidth(_x, _y, mapW(max_width), prepared);
 }
 
-void TapST7789Display::fillPanelRect(int x, int y, int w, int h) {
-  if (w <= 0 || h <= 0) return;
-  display.fillRect(x, y, w, h);
+void TapST7789Display::fillPanelRect(int panelX, int panelY, int width, int height) {
+  if (width <= 0 || height <= 0) return;
+  display.fillRect(panelX, panelY, width, height);
   // Non-B/W colors: queue an RGB overlay so they survive the mono white flush.
   if (_color != (ColorVal)OLEDDISPLAY_COLOR::BLACK &&
       _color != (ColorVal)OLEDDISPLAY_COLOR::WHITE &&
-      _rgb_overlay_n < kMaxRgbOverlay) {
-    _rgb_overlay[_rgb_overlay_n++] = {
-      kRgbOverlayRect, (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, (uint16_t)_color
+      _rgbOverlayCount < kMaxRgbOverlay) {
+    _rgb_overlay[_rgbOverlayCount++] = {
+      kRgbOverlayRect, (uint16_t)panelX, (uint16_t)panelY, (uint16_t)width, (uint16_t)height, (uint16_t)_color
     };
   }
 }
@@ -308,8 +308,8 @@ void TapST7789Display::fillRect(int x, int y, int w, int h) {
   fillPanelRect(mapX(x), mapY(y), mapW(w), mapH(h));
 }
 
-void TapST7789Display::fillRectNative(int x, int y, int w, int h) {
-  fillPanelRect(x, y, w, h);
+void TapST7789Display::fillRectNative(int panelX, int panelY, int width, int height) {
+  fillPanelRect(panelX, panelY, width, height);
 }
 
 void TapST7789Display::drawRect(int x, int y, int w, int h) {
@@ -353,8 +353,8 @@ void TapST7789Display::fillCircle(int x, int y, int radius) {
   // symmetric fillRgbCircle disk — leftover mono white shows as a bright left fringe.
   if (_color != (ColorVal)OLEDDISPLAY_COLOR::BLACK &&
       _color != (ColorVal)OLEDDISPLAY_COLOR::WHITE) {
-    if (_rgb_overlay_n < kMaxRgbOverlay) {
-      _rgb_overlay[_rgb_overlay_n++] = {
+    if (_rgbOverlayCount < kMaxRgbOverlay) {
+      _rgb_overlay[_rgbOverlayCount++] = {
         kRgbOverlayCircle, (uint16_t)px, (uint16_t)py, (uint16_t)pr, 0, (uint16_t)_color
       };
     }
@@ -363,13 +363,13 @@ void TapST7789Display::fillCircle(int x, int y, int radius) {
   display.fillCircle(px, py, pr);
 }
 
-void TapST7789Display::fillPanelRgb(int x, int y, int w, int h, ColorVal c) {
-  if (w <= 0 || h <= 0) return;
-  display.fillRgbRect((uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, (uint16_t)c);
+void TapST7789Display::fillPanelRgb(int panelX, int panelY, int width, int height, ColorVal color) {
+  if (width <= 0 || height <= 0) return;
+  display.fillRgbRect((uint16_t)panelX, (uint16_t)panelY, (uint16_t)width, (uint16_t)height, (uint16_t)color);
 }
 
-void TapST7789Display::fillRgbNative(int x, int y, int w, int h, ColorVal c) {
-  fillPanelRgb(x, y, w, h, c);
+void TapST7789Display::fillRgbNative(int panelX, int panelY, int width, int height, ColorVal color) {
+  fillPanelRgb(panelX, panelY, width, height, color);
 }
 
 // Two-part needle, north half filled and south half outlined, with an upright "N"
@@ -486,9 +486,9 @@ void TapST7789Display::endFrame() {
   // Mono display() rewrites the full panel and wipes prior RGB overlays to black.
   // Paint every overlay in one SPI pass so gray page-dots / charge fill return
   // quickly.
-  if (_rgb_overlay_n > 0) {
+  if (_rgbOverlayCount > 0) {
     display.beginRgbPass();
-    for (uint8_t i = 0; i < _rgb_overlay_n; i++) {
+    for (uint8_t i = 0; i < _rgbOverlayCount; i++) {
       const RgbOverlay& o = _rgb_overlay[i];
       if (o.kind == kRgbOverlayCircle) {
         display.fillRgbCircleInPass((int16_t)o.x, (int16_t)o.y, (int16_t)o.w, o.rgb);
@@ -498,7 +498,7 @@ void TapST7789Display::endFrame() {
     }
     display.endRgbPass();
   }
-  _rgb_overlay_n = 0;
+  _rgbOverlayCount = 0;
   assertBacklightOn();
 }
 

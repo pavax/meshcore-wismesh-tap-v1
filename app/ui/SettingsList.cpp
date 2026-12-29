@@ -2,37 +2,37 @@
 #include "Scrollbar.h"
 
 void SettingsList::scrollToTop() {
-  _scroll = 0;
+  _firstVisibleIndex = 0;
 }
 
-void SettingsList::setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y) {
-  _count = totalRows < 0 ? 0 : totalRows;
-  _visible = visibleRowsCount < 1 ? 1 : visibleRowsCount;
-  _row_h = row_h < 1 ? 1 : row_h;
-  _view_y = view_y;
-  int maxs = (_count > _visible) ? (_count - _visible) : 0;
-  if (_scroll < 0) _scroll = 0;
-  if (_scroll > maxs) _scroll = maxs;
+void SettingsList::setViewport(int totalRows, int visibleRowsCount, int rowHeight, int viewY) {
+  _totalRows = totalRows < 0 ? 0 : totalRows;
+  _visibleRowsCount = visibleRowsCount < 1 ? 1 : visibleRowsCount;
+  _rowHeight = rowHeight < 1 ? 1 : rowHeight;
+  _viewY = viewY;
+  int maxFirstVisibleIndex = (_totalRows > _visibleRowsCount) ? (_totalRows - _visibleRowsCount) : 0;
+  if (_firstVisibleIndex < 0) _firstVisibleIndex = 0;
+  if (_firstVisibleIndex > maxFirstVisibleIndex) _firstVisibleIndex = maxFirstVisibleIndex;
 }
 
-bool SettingsList::scrollByRow(int dir) {
-  int maxs = (_count > _visible) ? (_count - _visible) : 0;
-  int next = _scroll + dir;
-  if (next < 0) next = 0;
-  if (next > maxs) next = maxs;
-  _scroll = next;
+bool SettingsList::scrollByRow(int direction) {
+  int maxFirstVisibleIndex = (_totalRows > _visibleRowsCount) ? (_totalRows - _visibleRowsCount) : 0;
+  int nextIndex = _firstVisibleIndex + direction;
+  if (nextIndex < 0) nextIndex = 0;
+  if (nextIndex > maxFirstVisibleIndex) nextIndex = maxFirstVisibleIndex;
+  _firstVisibleIndex = nextIndex;
   return true;
 }
 
-int SettingsList::indexAtY(int y) const {
-  if (_row_h <= 0 || y < _view_y) return -1;
-  int row = (y - _view_y) / _row_h;
-  if (row < 0 || row >= _visible) return -1;
-  int index = _scroll + row;
-  if (index < 0 || index >= _count) return -1;
+int SettingsList::indexAtY(int yPosition) const {
+  if (_rowHeight <= 0 || yPosition < _viewY) return -1;
+  int row = (yPosition - _viewY) / _rowHeight;
+  if (row < 0 || row >= _visibleRowsCount) return -1;
+  int index = _firstVisibleIndex + row;
+  if (index < 0 || index >= _totalRows) return -1;
   return index;
 }
 
 void SettingsList::drawScrollbar(DisplayDriver& display) const {
-  ::drawScrollbar(display, _scroll * _row_h, _count * _row_h, _view_y, _visible * _row_h);
+  ::drawScrollbar(display, _firstVisibleIndex * _rowHeight, _totalRows * _rowHeight, _viewY, _visibleRowsCount * _rowHeight);
 }
