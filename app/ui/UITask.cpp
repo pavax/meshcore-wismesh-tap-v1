@@ -673,7 +673,7 @@ public:
       recent_list.setViewport(n, recent_visible, row_h, list_y0);
       const int scroll_gutter = recent_list.scrollable() ? 3 : 0;
       int y = list_y0;
-      for (int row = 0; row < recent_list.visibleCount(); row++) {
+      for (int row = 0; row < recent_list.visibleRowsCount(); row++) {
         const AdvertPath* a = recentAt(recent_list.firstVisible() + row);
         if (!a) break;
         int secs = _rtc->getCurrentTime() - a->recv_timestamp;
@@ -838,7 +838,7 @@ public:
       disc_list.setViewport(count, disc_visible, row_h, list_y0);
       const int scroll_gutter = disc_list.scrollable() ? 3 : 0;
       int y = list_y0;
-      for (int row = 0; row < disc_list.visibleCount(); row++) {
+      for (int row = 0; row < disc_list.visibleRowsCount(); row++) {
         int i = disc_list.firstVisible() + row;
         if (i >= count) break;
         char name[32];
@@ -936,9 +936,9 @@ public:
       ContentList* list = activeList();
       if (!list) return false;
       if (_page == HomePage::RECENT) {
-        list->setViewport(countRecent(), list->visibleCount(), 9, UI_DOTS_Y + 5);
+        list->setViewport(countRecent(), list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
       } else {
-        list->setViewport((int)disc_nodes_count, list->visibleCount(), 9, UI_DOTS_Y + 5);
+        list->setViewport((int)disc_nodes_count, list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
       }
       return list->scrollByRow(c == KEY_UP ? -1 : 1);
     }

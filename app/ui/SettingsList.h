@@ -19,8 +19,8 @@ public:
   bool scrollByRow(int dir);
   // First visible row.
   int firstVisible() const { return _scroll; }
-  // Rows that fit in the window.
-  int visibleCount() const { return _visible; }
+  // Rows that fit in the window, not the number of list items.
+  int visibleRowsCount() const { return _visible; }
   // Number of rows.
   int count() const { return _count; }
   // True when there are more rows than fit.

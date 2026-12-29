@@ -105,7 +105,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   snprintf(rows[3].value, sizeof(rows[3].value), "%s",
            settings.showClock() ? "On" : "Off");
 
-  for (int row = 0; row < _list.visibleCount(); row++) {
+  for (int row = 0; row < _list.visibleRowsCount(); row++) {
     const int i = _list.firstVisible() + row;
     if (i >= SET_ROW_COUNT) break;
     const int y = SET_ROW_Y0 + row * SET_ROW_H;

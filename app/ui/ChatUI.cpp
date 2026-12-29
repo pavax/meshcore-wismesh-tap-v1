@@ -230,7 +230,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   _list.setViewport(n, visible, row_h, list_y0);
   const int scroll_gutter = _list.scrollable() ? 8 : 0;
 
-  for (int row = 0; row < _list.visibleCount(); row++) {
+  for (int row = 0; row < _list.visibleRowsCount(); row++) {
     int i = _list.firstVisible() + row;
     if (i >= n) break;
     const ChatListEntry* e = store.listEntry(i);
