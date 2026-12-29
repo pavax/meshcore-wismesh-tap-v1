@@ -6,7 +6,7 @@
 class UITask;
 
 // Option list for the native 320x240 canvas. A tap returns the chosen row.
-class OptionSelectionInput : public TapUIScreen {
+class OptionSelectionScreen : public TapUIScreen {
   UITask* _task;
   const char* _options[4];
   uint8_t _count;
@@ -14,7 +14,7 @@ class OptionSelectionInput : public TapUIScreen {
   char _header[24];
 
 public:
-  explicit OptionSelectionInput(UITask* task)
+  explicit OptionSelectionScreen(UITask* task)
       : _task(task), _count(0), _sel(0) {
     memset(_options, 0, sizeof(_options));
     _header[0] = 0;

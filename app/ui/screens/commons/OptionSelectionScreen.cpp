@@ -1,4 +1,4 @@
-#include "OptionSelectionInput.h"
+#include "OptionSelectionScreen.h"
 #include "UITask.h"
 #include <stdio.h>
 #include <string.h>
@@ -23,7 +23,7 @@ static bool backHit(int16_t x, int16_t y) {
   return x >= 8 && x < 312 && y >= BTN_Y && y < BTN_Y + BTN_H;
 }
 
-void OptionSelectionInput::open(const char* header, const char* const* options,
+void OptionSelectionScreen::open(const char* header, const char* const* options,
                                 uint8_t count, uint8_t selected) {
   snprintf(_header, sizeof(_header), "%s", header ? header : "");
   _count = count > 4 ? 4 : count;
@@ -33,7 +33,7 @@ void OptionSelectionInput::open(const char* header, const char* const* options,
   _sel = selected < _count ? selected : 0;
 }
 
-int OptionSelectionInput::render(DisplayDriver& display) {
+int OptionSelectionScreen::render(DisplayDriver& display) {
   display.setColor(UIColor::title_bkg);
   display.fillRect(0, 0, display.width(), TITLE_H);
   display.setColor(UIColor::title_txt);
@@ -57,7 +57,7 @@ int OptionSelectionInput::render(DisplayDriver& display) {
   return 500;
 }
 
-bool OptionSelectionInput::handleInput(char c) {
+bool OptionSelectionScreen::handleInput(char c) {
   if (c == KEY_CANCEL || c == KEY_HOME) {
     _task->cancelOptionInput();
     return true;
@@ -77,7 +77,7 @@ bool OptionSelectionInput::handleInput(char c) {
   return false;
 }
 
-bool OptionSelectionInput::handleTap(int16_t lx, int16_t ly) {
+bool OptionSelectionScreen::handleTap(int16_t lx, int16_t ly) {
   if (backHit(lx, ly) || ly < TITLE_H) {
     _task->cancelOptionInput();
     return true;

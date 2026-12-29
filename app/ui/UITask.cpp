@@ -5,6 +5,7 @@
 #include <time.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <RTClib.h>
 
 #ifndef AUTO_OFF_MILLIS
@@ -32,10 +33,13 @@
 
   #include "FT6336Touch.h"
   #include "VirtualKeyboard.h"
-  #include "ChatUI.h"
-  #include "DisplaySettings.h"
+  #include "ChatsListScreen.h"
+  #include "ChatThreadScreen.h"
+  #include "ChatComposeScreen.h"
+  #include "DisplaySettingsScreen.h"
   #include "NumberInputScreen.h"
-  #include "OptionSelectionInput.h"
+  #include "OptionSelectionScreen.h"
+  #include "ContentList.h"
   static FT6336Touch tap_touch;
 
 // Copied from simple_repeater
@@ -128,6 +132,7 @@ static void formatFixAgeLabel(char* buf, size_t size, uint32_t seconds) {
 
 struct AdvertPath {
   char    name[32];
+  uint8_t pubkey[8];
   uint32_t recv_timestamp;
 };
 
@@ -156,23 +161,21 @@ class HomeScreen : public TapUIScreen {
   uint32_t _shutdown_armed_ms;   // when armed (auto-cancel after timeout)
   int recent_next_idx;
   AdvertPath recent[UI_RECENT_LIST_SIZE];
-  int recent_scroll = 0;
-  int recent_visible = 4;
+  ContentList recentList;
   DiscoveredNode discovered[DISCOVERED_NODES_TABLE_SIZE]; // not circular, latest discovered nodes are not kept
   uint32_t disc_node_req_tag = 0;
   uint32_t disc_nodes_count = 0;
   uint32_t discovery_req_time = 0;
-  int disc_scroll = 0;
-  int disc_visible = 3;
+  ContentList discoverList;
 
   // Last drawn Aktion button hit box (logical coords); tapping it = KEY_ENTER.
   bool _aktion_hit = false;
   int16_t _aktion_x0 = 0, _aktion_y0 = 0, _aktion_x1 = 0, _aktion_y1 = 0;
 
-  // Battery fill geom from last full render — charge breath patches via fillRgbDirect
+  // Battery fill geom from last full render — charge breath patches via fillRgbNative
   // so Home's heavy mono content (clock/date/% ) is not flushed every tick.
-  bool _batt_fill_ok = false;
-  int16_t _batt_fx = 0, _batt_fy = 0, _batt_fh = 0, _batt_fmax = 0, _batt_fill = -1;
+  bool _batteryFillReady = false;
+  int16_t _batteryFillX = 0, _batteryFillY = 0, _batteryFillHeight = 0, _batteryFillMaxWidth = 0, _batteryFillWidth = -1;
   uint32_t _next_charge_breath_ms = 0;
   static constexpr ColorVal kChargeGreen = (ColorVal)0x2D6B;
 
@@ -209,23 +212,6 @@ class HomeScreen : public TapUIScreen {
   // Max Y for page body content (1px gap above one-line Aktion).
   int aktionContentCeiling(DisplayDriver& display) const {
     return display.height() - AKTION_H - 1;
-  }
-
-  // Right-edge scroll track + thumb when a list overflows the visible window.
-  void drawListScrollCue(DisplayDriver& display, int list_y0, int list_bottom,
-                         int scroll, int visible, int count) {
-    if (count <= visible || list_bottom <= list_y0 + 4) return;
-    const int track_x = display.width() - 2;
-    const int track_h = list_bottom - list_y0;
-    display.setColor(UIColor::secondary_txt);
-    display.fillRect(track_x, list_y0, 1, track_h);
-    int maxs = count - visible;
-    int thumb_h = (track_h * visible) / count;
-    if (thumb_h < 3) thumb_h = 3;
-    if (thumb_h > track_h) thumb_h = track_h;
-    int thumb_y = list_y0 + ((track_h - thumb_h) * scroll) / maxs;
-    display.setColor(UIColor::primary_txt);
-    display.fillRect(track_x, thumb_y, 2, thumb_h);
   }
 
   void renderBatteryIndicator(DisplayDriver& display, uint16_t batteryMilliVolts) {
@@ -302,12 +288,12 @@ class HomeScreen : public TapUIScreen {
     const int cap_y = iconY + (iconHeight - cap_h) / 2;
     display.fillRect(iconX + iconWidth, cap_y, 1, cap_h);
     // Remember fill rect for overlay-only breath ticks (no full Home mono flush).
-    _batt_fx = (int16_t)(iconX + 1);
-    _batt_fy = (int16_t)(iconY + 1);
-    _batt_fh = (int16_t)(iconHeight - 2);
-    _batt_fmax = (int16_t)maxFill;
-    _batt_fill = (int16_t)fillWidth;
-    _batt_fill_ok = (_batt_fh > 0 && _batt_fmax > 0);
+    _batteryFillX = (int16_t)(iconX + 1);
+    _batteryFillY = (int16_t)(iconY + 1);
+    _batteryFillHeight = (int16_t)(iconHeight - 2);
+    _batteryFillMaxWidth = (int16_t)maxFill;
+    _batteryFillWidth = (int16_t)fillWidth;
+    _batteryFillReady = (_batteryFillHeight > 0 && _batteryFillMaxWidth > 0);
 
     // GPS globe / BT rune only while that radio is active (no dimmed off-state).
     // y=0: ST7789 centers 8x8 chrome in the title strip (avoids tip clipping).
@@ -341,58 +327,62 @@ public:
   {
     memset(recent, 0, sizeof(recent));
     recent_next_idx = 0;
-    recent_scroll = 0;
   }
 
   // Patch charge-green fill without startFrame/display() — Home's clock/date/% and
   // page-dot overlays stay put. Fast full-frame charge ticks made the rightmost
   // dots blink (wide mono dirty region restored overlays left→right).
   void pulseChargeBreath(DisplayDriver& display) {
-    if (!_batt_fill_ok || !board.isExternalPowered()) return;
+    if (!_batteryFillReady || !board.isExternalPowered()) return;
 #ifndef BATT_MIN_MILLIVOLTS
   #define BATT_MIN_MILLIVOLTS 3000
 #endif
 #ifndef BATT_MAX_MILLIVOLTS
   #define BATT_MAX_MILLIVOLTS 4200
 #endif
-    uint16_t mv = _task->getBattMilliVolts();
-    int pct = ((int)mv - BATT_MIN_MILLIVOLTS) * 100 /
+    uint16_t milliVolts = _task->getBattMilliVolts();
+    int percent = ((int)milliVolts - BATT_MIN_MILLIVOLTS) * 100 /
               (BATT_MAX_MILLIVOLTS - BATT_MIN_MILLIVOLTS);
-    if (pct < 0) pct = 0;
-    if (pct > 100) pct = 100;
-    int fillWidth = (pct * _batt_fmax) / 100;
+    if (percent < 0) percent = 0;
+    if (percent > 100) percent = 100;
+    int fillWidth = (percent * _batteryFillMaxWidth) / 100;
     if (fillWidth < 0) fillWidth = 0;
-    if (fillWidth > _batt_fmax) fillWidth = _batt_fmax;
+    if (fillWidth > _batteryFillMaxWidth) fillWidth = _batteryFillMaxWidth;
     const int BATT_FULL_PCT = 95;
-    if (pct >= BATT_FULL_PCT) {
-      fillWidth = _batt_fmax;
+    if (percent >= BATT_FULL_PCT) {
+      fillWidth = _batteryFillMaxWidth;
     } else {
       const uint32_t period = 2800;
-      const int soft_span = 2;
-      int peak = fillWidth + soft_span;
-      if (peak > _batt_fmax) peak = _batt_fmax;
-      uint32_t t = millis() % period;
+      const int softSpan = 2;
+      int peak = fillWidth + softSpan;
+      if (peak > _batteryFillMaxWidth) peak = _batteryFillMaxWidth;
+      uint32_t elapsed = millis() % period;
       uint32_t half = period / 2;
       int span = peak - fillWidth;
       if (span >= 1) {
-        if (t < half) fillWidth = fillWidth + (int)((span * t) / half);
-        else fillWidth = peak - (int)((span * (t - half)) / half);
+        if (elapsed < half) fillWidth = fillWidth + (int)((span * elapsed) / half);
+        else fillWidth = peak - (int)((span * (elapsed - half)) / half);
       }
     }
-    if (fillWidth == _batt_fill) return;
-    if (fillWidth < _batt_fill) {
-      tapDisp(display).fillRgbDirect(_batt_fx + fillWidth, _batt_fy,
-                            _batt_fill - fillWidth, _batt_fh,
-                            UIColor::window_bkg);
+    if (fillWidth == _batteryFillWidth) return;
+    // fillRect paints [mapX(fillX), mapX(fillX)+mapW(width)). Patch that same span so
+    // an odd logical width does not leave a one-pixel hole at scale 2.5.
+    TapST7789Display& tap = tapDisp(display);
+    const int fillStartX = tap.mapX(_batteryFillX);
+    const int fillY = tap.mapY(_batteryFillY);
+    const int fillHeight = tap.mapH(_batteryFillHeight);
+    const int oldEnd = fillStartX + tap.mapW(_batteryFillWidth);
+    const int newEnd = fillStartX + tap.mapW(fillWidth);
+    if (fillWidth < _batteryFillWidth) {
+      tap.fillRgbNative(newEnd, fillY, oldEnd - newEnd, fillHeight, UIColor::window_bkg);
     } else {
-      tapDisp(display).fillRgbDirect(_batt_fx + _batt_fill, _batt_fy,
-                            fillWidth - _batt_fill, _batt_fh, kChargeGreen);
+      tap.fillRgbNative(oldEnd, fillY, newEnd - oldEnd, fillHeight, kChargeGreen);
     }
-    _batt_fill = (int16_t)fillWidth;
+    _batteryFillWidth = (int16_t)fillWidth;
   }
 
   bool chargeBreathDue() const {
-    return _batt_fill_ok && board.isExternalPowered() &&
+    return _batteryFillReady && board.isExternalPowered() &&
            (int32_t)(millis() - _next_charge_breath_ms) >= 0;
   }
 
@@ -401,29 +391,51 @@ public:
     _next_charge_breath_ms = millis() + 800;
   }
 
-  int countRecent() const {
-    int n = 0;
-    for (int i = 0; i < UI_RECENT_LIST_SIZE; i++) {
-      if (recent[i].name[0] != 0) n++;
+  // Total recent adverts, not the rows that fit on screen.
+  int recentTotalRows() const {
+    int totalRows = 0;
+    for (int slot = 0; slot < UI_RECENT_LIST_SIZE; slot++) {
+      if (recent[slot].name[0] != 0) totalRows++;
     }
-    return n;
+    return totalRows;
   }
 
-  static int clampScroll(int scroll, int count, int visible) {
-    int maxs = (count > visible) ? (count - visible) : 0;
-    if (scroll < 0) return 0;
-    if (scroll > maxs) return maxs;
-    return scroll;
+  ContentList* activeList() {
+    if (_page == HomePage::RECENT) return &recentList;
+    if (_page == HomePage::DISCOVERY) return &discoverList;
+    return NULL;
   }
 
-  bool handleListScroll(int dir) {
-    if (_page == HomePage::RECENT) {
-      recent_scroll = clampScroll(recent_scroll + dir, countRecent(), recent_visible);
+  const AdvertPath* recentAt(int index) const {
+    int seen = 0;
+    for (int step = 0, slot = recent_next_idx; step < UI_RECENT_LIST_SIZE; step++, slot = (slot + 1) % UI_RECENT_LIST_SIZE) {
+      if (recent[slot].name[0] == 0) continue;
+      if (seen == index) return &recent[slot];
+      seen++;
+    }
+    return NULL;
+  }
+
+  bool openContact(const uint8_t* pubkey8, const char* name) {
+    ContactInfo* contact = _task->getMesh() ? _task->getMesh()->lookupContactByPubKey(pubkey8, 8) : NULL;
+    if (!contact) {
+      _task->showAlert("Unknown contact", 1200);
       return true;
+    }
+    _task->openChatThread(CHAT_KIND_DM, contact->id.pub_key, 0, contact->name[0] ? contact->name : name);
+    return true;
+  }
+
+  bool openListItem(int index) {
+    if (_page == HomePage::RECENT) {
+      const AdvertPath* advert = recentAt(index);
+      if (!advert) return false;
+      return openContact(advert->pubkey, advert->name);
     }
     if (_page == HomePage::DISCOVERY) {
-      disc_scroll = clampScroll(disc_scroll + dir, (int)disc_nodes_count, disc_visible);
-      return true;
+      if (index < 0 || index >= (int)disc_nodes_count) return false;
+      const DiscoveredNode* node = &discovered[index];
+      return openContact(node->pubkey_prefix, node->name);
     }
     return false;
   }
@@ -454,6 +466,7 @@ public:
     recent_next_idx = (recent_next_idx + 1) % UI_RECENT_LIST_SIZE;
 
     StrHelper::strncpy(p->name, contact.name, sizeof(p->name));
+    memcpy(p->pubkey, contact.id.pub_key, sizeof(p->pubkey));
     p->recv_timestamp = _rtc->getCurrentTime();
   }
 
@@ -464,7 +477,7 @@ public:
     _task->getMesh()->getRNG()->random((uint8_t *) &disc_node_req_tag, 4);  // generate random tag
     memcpy(&cmd_bytes[2], &disc_node_req_tag, 4);
     disc_nodes_count = 0;
-    disc_scroll = 0;
+    discoverList.scrollToTop();
     mesh::Packet* req = _task->getMesh()->createControlData(cmd_bytes, sizeof(cmd_bytes));
     if (req) {
       _task->getMesh()->sendZeroHop(req);
@@ -654,28 +667,19 @@ public:
       }
     } else if (_page == HomePage::RECENT) {
       display.setColor(UIColor::primary_txt);
-      const int row_h = 9;
-      const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
-      const int list_bottom = display.height() - 1;
-      recent_visible = (list_bottom - list_y0) / row_h;
-      if (recent_visible < 1) recent_visible = 1;
-      int n = countRecent();
-      recent_scroll = clampScroll(recent_scroll, n, recent_visible);
-      const bool scrollable = n > recent_visible;
-      const int scroll_gutter = scrollable ? 3 : 0;
-      int y = list_y0;
-      int shown = 0;
-      int skipped = 0;
-      for (int i = 0, k = recent_next_idx; i < UI_RECENT_LIST_SIZE; i++, k = (k + 1) % UI_RECENT_LIST_SIZE) {
-        auto a = &recent[k];
-        if (a->name[0] == 0) continue;  // empty slot
-        if (skipped < recent_scroll) {
-          skipped++;
-          continue;
-        }
-        if (shown >= recent_visible) break;
-        shown++;
-        int secs = _rtc->getCurrentTime() - a->recv_timestamp;
+      const int rowHeight = 9;
+      const int listY = UI_DOTS_Y + 5;  // clear page dots
+      const int listBottom = display.height() - 1;
+      int visibleRowsCount = (listBottom - listY) / rowHeight;
+      if (visibleRowsCount < 1) visibleRowsCount = 1;
+      int totalRows = recentTotalRows();
+      recentList.setViewport(totalRows, visibleRowsCount, rowHeight, listY);
+      const int scrollGutter = recentList.needsScrollbar() ? 3 : 0;
+      int rowY = listY;
+      for (int row = 0; row < recentList.visibleRowsCount(); row++) {
+        const AdvertPath* advert = recentAt(recentList.firstVisibleRowIndex() + row);
+        if (!advert) break;
+        int secs = _rtc->getCurrentTime() - advert->recv_timestamp;
         if (secs < 60) {
           sprintf(tmp, "%ds", secs);
         } else if (secs < 60*60) {
@@ -684,21 +688,20 @@ public:
           sprintf(tmp, "%dh", secs / (60*60));
         }
 
-        int timestamp_width = display.getTextWidth(tmp);
-        int max_name_width = display.width() - timestamp_width - 1 - scroll_gutter;
+        int timestampWidth = display.getTextWidth(tmp);
+        int maxNameWidth = display.width() - timestampWidth - 1 - scrollGutter;
 
-        char filtered_recent_name[sizeof(a->name) * 2];
-        display.translateUTF8ToBlocks(filtered_recent_name, a->name, sizeof(filtered_recent_name));
-        display.drawTextEllipsized(0, y, max_name_width, filtered_recent_name);
-        display.setCursor(display.width() - timestamp_width - 1 - scroll_gutter, y);
+        char filteredRecentName[sizeof(advert->name) * 2];
+        display.translateUTF8ToBlocks(filteredRecentName, advert->name, sizeof(filteredRecentName));
+        display.drawTextEllipsized(0, rowY, maxNameWidth, filteredRecentName);
+        display.setCursor(display.width() - timestampWidth - 1 - scrollGutter, rowY);
         display.print(tmp);
-        y += row_h;
+        rowY += rowHeight;
       }
-      if (n == 0) {
+      if (totalRows == 0) {
         display.drawTextCentered(display.width() / 2, 32, "No recent adverts");
       } else {
-        drawListScrollCue(display, list_y0, list_y0 + recent_visible * row_h,
-                          recent_scroll, recent_visible, n);
+        recentList.drawScrollbar(display);
       }
     } else if (_page == HomePage::CHATS) {
       // Page name already in status bar — body is unread count + Aktion only.
@@ -826,49 +829,48 @@ public:
       if (!gps_state) return 5000;
       return cog_valid ? 500 : 1000;
     } else if (_page == HomePage::DISCOVERY) {
-      int count = disc_nodes_count;
+      int totalRows = disc_nodes_count;
       const bool searching = millis() < discovery_req_time + 5000;
       display.setColor(UIColor::primary_txt);
       // Dense rows + one-line bottom Aktion → ~4 visible entries on 128×64.
-      const int row_h = 9;
-      const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
-      const int list_bottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
-      disc_visible = (list_bottom - list_y0) / row_h;
-      if (disc_visible < 1) disc_visible = 1;
-      disc_scroll = clampScroll(disc_scroll, count, disc_visible);
-      const bool scrollable = count > disc_visible;
-      const int scroll_gutter = scrollable ? 3 : 0;
-      int y = list_y0;
-      int end = disc_scroll + disc_visible;
-      if (end > count) end = count;
-      for (int i = disc_scroll; i < end; i++, y += row_h) {
+      const int rowHeight = 9;
+      const int listY = UI_DOTS_Y + 5;  // clear page dots
+      const int listBottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
+      int visibleRowsCount = (listBottom - listY) / rowHeight;
+      if (visibleRowsCount < 1) visibleRowsCount = 1;
+      discoverList.setViewport(totalRows, visibleRowsCount, rowHeight, listY);
+      const int scrollGutter = discoverList.needsScrollbar() ? 3 : 0;
+      int rowY = listY;
+      for (int row = 0; row < discoverList.visibleRowsCount(); row++) {
+        int index = discoverList.firstVisibleRowIndex() + row;
+        if (index >= totalRows) break;
         char name[32];
-        auto a = &discovered[i];
-        if ((a->name[0] == 0) || !_node_prefs->ui_nd_name) {
-          mesh::Utils::toHex(name, a->pubkey_prefix, 4);
+        auto node = &discovered[index];
+        if ((node->name[0] == 0) || !_node_prefs->ui_nd_name) {
+          mesh::Utils::toHex(name, node->pubkey_prefix, 4);
         } else {
-          strncpy(name, a->name, 32);
+          strncpy(name, node->name, 32);
         }
-        char filtered_name[sizeof(name) * 2];
-        char snr_s[12];
+        char filteredName[sizeof(name) * 2];
+        char snrText[12];
         if (strlen(name) <= 8) { // display snr_o
-          sprintf(snr_s, "%02.1f>%02.1f", a->snr_out, a->snr_in);
+          sprintf(snrText, "%02.1f>%02.1f", node->snr_out, node->snr_in);
         } else {
-          sprintf(snr_s, "%02.1f", a->snr_in);
+          sprintf(snrText, "%02.1f", node->snr_in);
         }
-        int snr_width = display.getTextWidth(snr_s);
-        int max_name_width = display.width() - snr_width - 1 - scroll_gutter;
-        display.translateUTF8ToBlocks(filtered_name, name, sizeof(filtered_name));
-        display.drawTextEllipsized(0, y, max_name_width, filtered_name);
-        display.setCursor(display.width() - snr_width - 1 - scroll_gutter, y);
-        display.print(snr_s);
+        int snrWidth = display.getTextWidth(snrText);
+        int maxNameWidth = display.width() - snrWidth - 1 - scrollGutter;
+        display.translateUTF8ToBlocks(filteredName, name, sizeof(filteredName));
+        display.drawTextEllipsized(0, rowY, maxNameWidth, filteredName);
+        display.setCursor(display.width() - snrWidth - 1 - scrollGutter, rowY);
+        display.print(snrText);
+        rowY += rowHeight;
       }
-      if (count == 0 && !searching) {
+      if (totalRows == 0 && !searching) {
         display.setColor(UIColor::secondary_txt);
         display.drawTextCentered(display.width() / 2, 28, "No nodes yet");
       } else {
-        drawListScrollCue(display, list_y0, list_y0 + disc_visible * row_h,
-                          disc_scroll, disc_visible, count);
+        discoverList.drawScrollbar(display);
       }
       if (searching) {
         return 1000; // more frequent updates just after req
@@ -933,8 +935,16 @@ public:
       // No page-entry alert splash — open directly into content.
       return true;
     }
-    if (c == KEY_UP) return handleListScroll(-1);
-    if (c == KEY_DOWN) return handleListScroll(1);
+    if (c == KEY_UP || c == KEY_DOWN) {
+      ContentList* contentList = activeList();
+      if (!contentList) return false;
+      if (_page == HomePage::RECENT) {
+        contentList->setViewport(recentTotalRows(), contentList->visibleRowsCount(), 9, UI_DOTS_Y + 5);
+      } else {
+        contentList->setViewport((int)disc_nodes_count, contentList->visibleRowsCount(), 9, UI_DOTS_Y + 5);
+      }
+      return contentList->scrollByRow(c == KEY_UP ? -1 : 1);
+    }
     // Title/select = rename; center on home MSG = open chats
     if (c == KEY_SELECT && _page == HomePage::FIRST) {
       _task->openNameEditor();
@@ -1036,6 +1046,13 @@ public:
     if (on_aktion && long_enough)
       return handleInput(KEY_ENTER);
 
+    if (_page == HomePage::RECENT || _page == HomePage::DISCOVERY) {
+      ContentList* contentList = activeList();
+      int index = contentList ? contentList->rowIndexAtYPosition(ly) : -1;
+      if (index >= 0) return openListItem(index);
+      return false;
+    }
+
     // TAP: no center-icon activate — only Aktion button (plus Home MSG strip below).
     if (_page == HomePage::SHUTDOWN)
       return false;
@@ -1044,7 +1061,6 @@ public:
     if (_page == HomePage::ADVERT) return false;
     if (_page == HomePage::CHATS) return false;
     if (_page == HomePage::DISPLAY_PAGE) return false;
-    if (_page == HomePage::DISCOVERY) return false;
 
     if (_page == HomePage::SHUTDOWN) {
       if (lx >= 52 && lx <= 76 && ly >= 16 && ly <= 52 && long_enough)
@@ -1295,7 +1311,7 @@ void UITask::begin(DisplayDriver* display, SensorManager* sensors, NodePrefs* no
   chat_compose = new ChatComposeScreen(this);
   display_settings = new DisplaySettingsScreen(this);
   number_input = new NumberInputScreen(this);
-  option_input = new OptionSelectionInput(this);
+  option_input = new OptionSelectionScreen(this);
   // FT6336U: lock to one bus; rate-limited poll (no INT — SoftDevice/NFC pin).
   if (!tap_touch.begin(SCREEN_TOUCH_INT, FT6336_I2C_ADDR)) {
     showAlert("Touch not found", 1500);
@@ -1381,7 +1397,7 @@ void UITask::openKeepDisplayOnPicker() {
   if (!option_input) return;
   static const char* options[] = {"USB", "BLE", "USB+BLE", "NEVER"};
   _option_input_kind = OPTION_INPUT_KEEP;
-  ((OptionSelectionInput*)option_input)->open(
+  ((OptionSelectionScreen*)option_input)->open(
       "Keep Display on", options, 4, (uint8_t)_settings.keepDisplayOn());
   setCurrScreen(option_input);
   _next_refresh = 0;
@@ -1391,7 +1407,7 @@ void UITask::openPreviewMessagesPicker() {
   if (!option_input) return;
   static const char* options[] = {"ALWAYS", "NOT CONNECTED", "NEVER"};
   _option_input_kind = OPTION_INPUT_PREVIEW;
-  ((OptionSelectionInput*)option_input)->open(
+  ((OptionSelectionScreen*)option_input)->open(
       "Preview Messages", options, 3, (uint8_t)_settings.previewMessages());
   setCurrScreen(option_input);
   _next_refresh = 0;

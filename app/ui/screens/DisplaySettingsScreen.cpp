@@ -1,4 +1,4 @@
-#include "DisplaySettings.h"
+#include "DisplaySettingsScreen.h"
 #include "UITask.h"
 #include "TapSettings.h"
 #include <stdio.h>
@@ -8,23 +8,16 @@ static const int SET_ROW_H = 48;
 static const int SET_ROW_Y0 = SET_TITLE_H + 4;
 static const int SET_BTN_H = 28;
 static const int SET_BTN_Y = 240 - SET_BTN_H - 4;
-static const int SET_ROW_COUNT = 4;
+static const int SET_TOTAL_ROWS = 4;
 
 static int settingsListBottom() {
   return SET_BTN_Y - 4;
 }
 
-static int settingsVisibleRows() {
-  int vis = (settingsListBottom() - SET_ROW_Y0) / SET_ROW_H;
-  return vis < 1 ? 1 : vis;
-}
-
-static int clampSettingsScroll(int scroll) {
-  int maxs = SET_ROW_COUNT - settingsVisibleRows();
-  if (maxs < 0) maxs = 0;
-  if (scroll < 0) return 0;
-  if (scroll > maxs) return maxs;
-  return scroll;
+// Rows that fit in the settings window, not the total setting count.
+static int settingsVisibleRowsCount() {
+  int visibleRowsCount = (settingsListBottom() - SET_ROW_Y0) / SET_ROW_H;
+  return visibleRowsCount < 1 ? 1 : visibleRowsCount;
 }
 
 static const char* keepDisplayLabel(KeepDisplayOn mode) {
@@ -72,7 +65,7 @@ static bool backHit(int16_t x, int16_t y) {
 }
 
 void DisplaySettingsScreen::open() {
-  _scroll = 0;
+  _settingsList.scrollToTop();
 }
 
 int DisplaySettingsScreen::render(DisplayDriver& display) {
@@ -83,10 +76,9 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   display.setTextSize(1);
   display.drawTextCentered(display.width() / 2, 8, "Display settings");
 
-  const int visible = settingsVisibleRows();
-  _scroll = clampSettingsScroll(_scroll);
-  const bool scrollable = SET_ROW_COUNT > visible;
-  const int scroll_gutter = scrollable ? 8 : 0;
+  const int visibleRowsCount = settingsVisibleRowsCount();
+  _settingsList.setViewport(SET_TOTAL_ROWS, visibleRowsCount, SET_ROW_H, SET_ROW_Y0);
+  const int scrollGutter = _settingsList.needsScrollbar() ? 8 : 0;
 
   struct Row {
     const char* label;
@@ -114,37 +106,26 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   snprintf(rows[3].value, sizeof(rows[3].value), "%s",
            settings.showClock() ? "On" : "Off");
 
-  for (int row = 0; row < visible; row++) {
-    const int i = _scroll + row;
-    if (i >= SET_ROW_COUNT) break;
-    const int y = SET_ROW_Y0 + row * SET_ROW_H;
+  for (int row = 0; row < _settingsList.visibleRowsCount(); row++) {
+    const int index = _settingsList.firstVisibleRowIndex() + row;
+    if (index >= SET_TOTAL_ROWS) break;
+    const int rowY = SET_ROW_Y0 + row * SET_ROW_H;
     display.setTextSize(1);
-    const int value_w = display.getTextWidth(rows[i].value) + 16;
-    const int label_w = display.width() - 24 - value_w - scroll_gutter;
+    const int valueWidth = display.getTextWidth(rows[index].value) + 16;
+    const int labelWidth = display.width() - 24 - valueWidth - scrollGutter;
     display.setColor(UIColor::primary_txt);
-    display.drawTextEllipsized(8, y + 4, label_w > 8 ? label_w : 8, rows[i].label);
-    if (rows[i].helper[0]) {
+    display.drawTextEllipsized(8, rowY + 4, labelWidth > 8 ? labelWidth : 8, rows[index].label);
+    if (rows[index].helper[0]) {
       display.setColor(UIColor::secondary_txt);
       display.setTextSize(0);
-      display.drawTextEllipsized(8, y + 24, label_w > 8 ? label_w : 8, rows[i].helper);
+      display.drawTextEllipsized(8, rowY + 24, labelWidth > 8 ? labelWidth : 8, rows[index].helper);
     }
-    drawValueBox(display, display.width() - 8 - scroll_gutter, y + 10, rows[i].value);
+    drawValueBox(display, display.width() - 8 - scrollGutter, rowY + 10, rows[index].value);
     display.setColor(UIColor::secondary_txt);
-    display.fillRect(8, y + SET_ROW_H - 2, display.width() - 16 - scroll_gutter, 1);
+    display.fillRect(8, rowY + SET_ROW_H - 2, display.width() - 16 - scrollGutter, 1);
   }
 
-  if (scrollable) {
-    const int track_x = display.width() - 5;
-    const int track_h = visible * SET_ROW_H;
-    display.setColor(UIColor::secondary_txt);
-    display.fillRect(track_x, SET_ROW_Y0, 3, track_h);
-    int maxs = SET_ROW_COUNT - visible;
-    int thumb_h = (track_h * visible) / SET_ROW_COUNT;
-    if (thumb_h < 3) thumb_h = 3;
-    int thumb_y = SET_ROW_Y0 + ((track_h - thumb_h) * _scroll) / maxs;
-    display.setColor(UIColor::primary_txt);
-    display.fillRect(track_x, thumb_y, 4, thumb_h);
-  }
+  _settingsList.drawScrollbar(display);
 
   drawSettingsBack(display);
   return 500;
@@ -175,14 +156,9 @@ bool DisplaySettingsScreen::handleInput(char c) {
     _task->gotoHomeScreen();
     return true;
   }
-  if (c == KEY_UP) {
-    _scroll = clampSettingsScroll(_scroll - 1);
-    return true;
-  }
-  if (c == KEY_DOWN) {
-    _scroll = clampSettingsScroll(_scroll + 1);
-    return true;
-  }
+  _settingsList.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
+  if (c == KEY_UP) return _settingsList.scrollByRow(-1);
+  if (c == KEY_DOWN) return _settingsList.scrollByRow(1);
   return false;
 }
 
@@ -191,12 +167,11 @@ bool DisplaySettingsScreen::handleTap(int16_t lx, int16_t ly) {
     _task->gotoHomeScreen();
     return true;
   }
-  const int visible = settingsVisibleRows();
-  if (ly >= SET_ROW_Y0 && ly < SET_ROW_Y0 + visible * SET_ROW_H && ly < settingsListBottom()) {
-    const int row = (ly - SET_ROW_Y0) / SET_ROW_H;
-    const int i = clampSettingsScroll(_scroll) + row;
-    if (i >= 0 && i < SET_ROW_COUNT) applyRow(_task, i);
-    return true;
+  _settingsList.setViewport(SET_TOTAL_ROWS, settingsVisibleRowsCount(), SET_ROW_H, SET_ROW_Y0);
+  if (ly < settingsListBottom()) {
+    const int index = _settingsList.rowIndexAtYPosition(ly);
+    if (index >= 0) applyRow(_task, index);
+    if (index >= 0) return true;
   }
   return false;
 }

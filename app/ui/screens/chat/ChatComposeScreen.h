@@ -1,16 +1,17 @@
 #pragma once
 
 #include "TapUIScreen.h"
+#include "VirtualKeyboard.h"
 
 class UITask;
 
-class DisplaySettingsScreen : public TapUIScreen {
+class ChatComposeScreen : public TapUIScreen {
   UITask* _task;
-  int _scroll;
+  VirtualKeyboard _kb;
 
 public:
-  explicit DisplaySettingsScreen(UITask* task) : _task(task), _scroll(0) {}
-  void open();
+  explicit ChatComposeScreen(UITask* task) : _task(task) {}
+  void open(const char* peer_name);
   int render(DisplayDriver& display) override;
   bool handleInput(char c) override;
   bool handleTap(int16_t lx, int16_t ly) override;
