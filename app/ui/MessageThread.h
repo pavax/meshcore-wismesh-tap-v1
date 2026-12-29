@@ -37,6 +37,25 @@ class MessageThread {
    * stays visible and scrolling is by line.
    */
   void fitVisibleMessages(const int* heights);
+
+  /**
+   * Keeps the oldest message at the top once the window is full.
+   *
+   * heights[i] is the bubble height of message i. Index 0 is the newest message.
+   * Runs after the visible messages are fitted. If the oldest message is already
+   * at the top, and the next newer message can come back in at the bottom while
+   * the oldest stays at the top, the bottom message moves toward that newer
+   * message and the visible messages are fitted again.
+   *
+   * Example: window height 140, heights 40, 40, 40, 40.
+   * After scrolling up, bottom message is 1. 40 + 40 + 40 = 120 fits, so the
+   * top visible message is 3, the oldest.
+   * Adding message 0 would be 160, which does not fit. The bottom stays 1.
+   * Visible messages are 1, 2, and 3.
+   *
+   * A thread that already fits stays on the newest message.
+   * If the bottom message alone is taller than the window, this does nothing.
+   */
   void keepOldestInView(const int* heights);
 
 public:
