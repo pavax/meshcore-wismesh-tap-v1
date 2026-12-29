@@ -671,7 +671,7 @@ public:
       if (recent_visible < 1) recent_visible = 1;
       int n = countRecent();
       recent_list.setViewport(n, recent_visible, row_h, list_y0);
-      const int scroll_gutter = recent_list.scrollable() ? 3 : 0;
+      const int scroll_gutter = recent_list.needsScrollbar() ? 3 : 0;
       int y = list_y0;
       for (int row = 0; row < recent_list.visibleRowsCount(); row++) {
         const AdvertPath* a = recentAt(recent_list.firstVisible() + row);
@@ -836,7 +836,7 @@ public:
       int disc_visible = (list_bottom - list_y0) / row_h;
       if (disc_visible < 1) disc_visible = 1;
       disc_list.setViewport(count, disc_visible, row_h, list_y0);
-      const int scroll_gutter = disc_list.scrollable() ? 3 : 0;
+      const int scroll_gutter = disc_list.needsScrollbar() ? 3 : 0;
       int y = list_y0;
       for (int row = 0; row < disc_list.visibleRowsCount(); row++) {
         int i = disc_list.firstVisible() + row;

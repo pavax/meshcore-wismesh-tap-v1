@@ -228,7 +228,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   const int visible = chatVisibleRows(chatListBottom(display.height()), row_h);
   const int list_y0 = CHAT_LIST_Y0;
   _list.setViewport(n, visible, row_h, list_y0);
-  const int scroll_gutter = _list.scrollable() ? 8 : 0;
+  const int scroll_gutter = _list.needsScrollbar() ? 8 : 0;
 
   for (int row = 0; row < _list.visibleRowsCount(); row++) {
     int i = _list.firstVisible() + row;

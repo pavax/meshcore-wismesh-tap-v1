@@ -23,8 +23,8 @@ public:
   int visibleRowsCount() const { return _visible; }
   // Total rows in the list, not the rows that fit on screen.
   int totalRows() const { return _count; }
-  // True when there are more rows than fit.
-  bool scrollable() const { return _count > _visible; }
+  // True when the list has more rows than fit, so it needs a scrollbar.
+  bool needsScrollbar() const { return _count > _visible; }
   // Row under y, or -1 if y is outside the visible rows.
   int indexAtY(int y) const;
   // Draws the scrollbar for the current window.

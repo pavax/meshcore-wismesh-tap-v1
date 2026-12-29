@@ -77,7 +77,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
 
   const int visible = settingsVisibleRows();
   _list.setViewport(SET_ROW_COUNT, visible, SET_ROW_H, SET_ROW_Y0);
-  const int scroll_gutter = _list.scrollable() ? 8 : 0;
+  const int scroll_gutter = _list.needsScrollbar() ? 8 : 0;
 
   struct Row {
     const char* label;
