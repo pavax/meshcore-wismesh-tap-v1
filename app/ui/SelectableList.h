@@ -17,8 +17,8 @@ class SelectableList {
 public:
   // Selects the first chat and returns the list to the top.
   void resetSelection();
-  // Sets the item count and the visible window, then keeps the selection on screen.
-  void setViewport(int count, int visible, int row_h, int view_y);
+  // Sets the total rows and the visible row count, then keeps the selection on screen.
+  void setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y);
   // Moves the selection by dir. wrap continues from the other end.
   bool moveSelection(int dir, bool wrap);
   // Selected item.

@@ -29,7 +29,7 @@ public:
   // Returns the thread to the newest message.
   void showNewest();
   // Chooses which messages fit. Stops with the oldest message at the top.
-  void fitMessages(const int* heights, int n, int content_h, int gap, int line_h, int view_y);
+  void fitMessages(const int* heights, int totalRows, int content_h, int gap, int line_h, int view_y);
   // Moves toward older messages, or up inside a tall message.
   bool older();
   // Moves toward newer messages, or down inside a tall message.
@@ -38,6 +38,12 @@ public:
   int newest() const { return _scroll; }
   // Oldest message that fits in the window.
   int oldest() const { return _last; }
+  // Messages that fit in the window, not the total message count.
+  int visibleRowsCount() const { return _n <= 0 ? 0 : (_last - _scroll + 1); }
+  // Total messages in the thread, not the messages that fit on screen.
+  int totalRows() const { return _n; }
+  // True when the thread does not fit, so it needs a scrollbar.
+  bool needsScrollbar() const { return _n > 0 && (_scroll > 0 || _last < _n - 1); }
   // True when the bottom message is taller than the thread area.
   bool bottomMessageTall() const { return _tall; }
   // Pixels scrolled into a tall message.

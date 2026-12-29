@@ -5,9 +5,9 @@ void SettingsList::scrollToTop() {
   _scroll = 0;
 }
 
-void SettingsList::setViewport(int count, int visible, int row_h, int view_y) {
-  _count = count < 0 ? 0 : count;
-  _visible = visible < 1 ? 1 : visible;
+void SettingsList::setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y) {
+  _count = totalRows < 0 ? 0 : totalRows;
+  _visible = visibleRowsCount < 1 ? 1 : visibleRowsCount;
   _row_h = row_h < 1 ? 1 : row_h;
   _view_y = view_y;
   int maxs = (_count > _visible) ? (_count - _visible) : 0;

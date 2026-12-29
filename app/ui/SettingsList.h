@@ -13,8 +13,8 @@ class SettingsList {
 public:
   // Returns the list to the first row.
   void scrollToTop();
-  // Sets the row count and the visible window, and clamps the offset.
-  void setViewport(int count, int visible, int row_h, int view_y);
+  // Sets the total rows and the visible row count, and clamps the offset.
+  void setViewport(int totalRows, int visibleRowsCount, int row_h, int view_y);
   // Moves the rows by one. dir is -1 for up and 1 for down.
   bool scrollByRow(int dir);
   // First visible row.

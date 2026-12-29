@@ -389,7 +389,8 @@ public:
     _next_charge_breath_ms = millis() + 800;
   }
 
-  int countRecent() const {
+  // Total recent adverts, not the rows that fit on screen.
+  int recentTotalRows() const {
     int n = 0;
     for (int i = 0; i < UI_RECENT_LIST_SIZE; i++) {
       if (recent[i].name[0] != 0) n++;
@@ -667,10 +668,10 @@ public:
       const int row_h = 9;
       const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
       const int list_bottom = display.height() - 1;
-      int recent_visible = (list_bottom - list_y0) / row_h;
-      if (recent_visible < 1) recent_visible = 1;
-      int n = countRecent();
-      recent_list.setViewport(n, recent_visible, row_h, list_y0);
+      int visibleRowsCount = (list_bottom - list_y0) / row_h;
+      if (visibleRowsCount < 1) visibleRowsCount = 1;
+      int totalRows = recentTotalRows();
+      recent_list.setViewport(totalRows, visibleRowsCount, row_h, list_y0);
       const int scroll_gutter = recent_list.needsScrollbar() ? 3 : 0;
       int y = list_y0;
       for (int row = 0; row < recent_list.visibleRowsCount(); row++) {
@@ -695,7 +696,7 @@ public:
         display.print(tmp);
         y += row_h;
       }
-      if (n == 0) {
+      if (totalRows == 0) {
         display.drawTextCentered(display.width() / 2, 32, "No recent adverts");
       } else {
         recent_list.drawScrollbar(display);
@@ -826,21 +827,21 @@ public:
       if (!gps_state) return 5000;
       return cog_valid ? 500 : 1000;
     } else if (_page == HomePage::DISCOVERY) {
-      int count = disc_nodes_count;
+      int totalRows = disc_nodes_count;
       const bool searching = millis() < discovery_req_time + 5000;
       display.setColor(UIColor::primary_txt);
       // Dense rows + one-line bottom Aktion → ~4 visible entries on 128×64.
       const int row_h = 9;
       const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
       const int list_bottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
-      int disc_visible = (list_bottom - list_y0) / row_h;
-      if (disc_visible < 1) disc_visible = 1;
-      disc_list.setViewport(count, disc_visible, row_h, list_y0);
+      int visibleRowsCount = (list_bottom - list_y0) / row_h;
+      if (visibleRowsCount < 1) visibleRowsCount = 1;
+      disc_list.setViewport(totalRows, visibleRowsCount, row_h, list_y0);
       const int scroll_gutter = disc_list.needsScrollbar() ? 3 : 0;
       int y = list_y0;
       for (int row = 0; row < disc_list.visibleRowsCount(); row++) {
         int i = disc_list.firstVisible() + row;
-        if (i >= count) break;
+        if (i >= totalRows) break;
         char name[32];
         auto a = &discovered[i];
         if ((a->name[0] == 0) || !_node_prefs->ui_nd_name) {
@@ -863,7 +864,7 @@ public:
         display.print(snr_s);
         y += row_h;
       }
-      if (count == 0 && !searching) {
+      if (totalRows == 0 && !searching) {
         display.setColor(UIColor::secondary_txt);
         display.drawTextCentered(display.width() / 2, 28, "No nodes yet");
       } else {
@@ -936,7 +937,7 @@ public:
       ContentList* list = activeList();
       if (!list) return false;
       if (_page == HomePage::RECENT) {
-        list->setViewport(countRecent(), list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
+        list->setViewport(recentTotalRows(), list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
       } else {
         list->setViewport((int)disc_nodes_count, list->visibleRowsCount(), 9, UI_DOTS_Y + 5);
       }

@@ -18,7 +18,8 @@ static int chatListBottom(int height) {
   return height - CHAT_BTN_BAND;
 }
 
-static int chatVisibleRows(int height, int row_h) {
+// Rows that fit in the chat list window, not the total chat count.
+static int chatVisibleRowsCount(int height, int row_h) {
   int vis = (height - CHAT_LIST_Y0) / row_h;
   return vis < 1 ? 1 : vis;
 }
@@ -201,7 +202,7 @@ void ChatsListScreen::open() {
 
 int ChatsListScreen::render(DisplayDriver& display) {
   ChatStore& store = _task->chatStore();
-  int n = store.listCount();
+  int totalRows = store.listCount();
   const int title_h = CHAT_TITLE_H;
   const int text_y = (title_h > 16) ? 8 : 2;
 
@@ -211,13 +212,13 @@ int ChatsListScreen::render(DisplayDriver& display) {
   display.setTextSize(1);
   display.drawTextCentered(display.width() / 2, text_y, "Chats");
   char tmp[16];
-  snprintf(tmp, sizeof(tmp), "%d", n);
+  snprintf(tmp, sizeof(tmp), "%d", totalRows);
   display.setCursor(display.width() - display.getTextWidth(tmp) - 6, text_y);
   display.print(tmp);
 
   drawChatBackButton(display);
 
-  if (n == 0) {
+  if (totalRows == 0) {
     display.setColor(UIColor::secondary_txt);
     display.drawTextCentered(display.width() / 2, display.height() / 2 - 12, "No chats yet");
     display.drawTextCentered(display.width() / 2, display.height() / 2 + 10, "sync via app");
@@ -225,14 +226,14 @@ int ChatsListScreen::render(DisplayDriver& display) {
   }
 
   const int row_h = CHAT_LIST_ROW_H;
-  const int visible = chatVisibleRows(chatListBottom(display.height()), row_h);
+  const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(display.height()), row_h);
   const int list_y0 = CHAT_LIST_Y0;
-  _list.setViewport(n, visible, row_h, list_y0);
+  _list.setViewport(totalRows, visibleRowsCount, row_h, list_y0);
   const int scroll_gutter = _list.needsScrollbar() ? 8 : 0;
 
   for (int row = 0; row < _list.visibleRowsCount(); row++) {
     int i = _list.firstVisible() + row;
-    if (i >= n) break;
+    if (i >= totalRows) break;
     const ChatListEntry* e = store.listEntry(i);
     if (!e) break;
     int y = list_y0 + row * row_h;
@@ -267,13 +268,13 @@ int ChatsListScreen::render(DisplayDriver& display) {
 
 bool ChatsListScreen::handleInput(char c) {
   ChatStore& store = _task->chatStore();
-  int n = store.listCount();
+  int totalRows = store.listCount();
   if (c == KEY_CANCEL || c == KEY_HOME) {
     _task->gotoHomeScreen();
     return true;
   }
-  if (n <= 0) return false;
-  _list.setViewport(n, chatVisibleRows(chatListBottom(240), CHAT_LIST_ROW_H),
+  if (totalRows <= 0) return false;
+  _list.setViewport(totalRows, chatVisibleRowsCount(chatListBottom(240), CHAT_LIST_ROW_H),
                   CHAT_LIST_ROW_H, CHAT_LIST_Y0);
   if (c == KEY_UP) return _list.moveSelection(-1, false);
   if (c == KEY_DOWN) return _list.moveSelection(1, false);
@@ -302,16 +303,16 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
     return true;
   }
   ChatStore& store = _task->chatStore();
-  int n = store.listCount();
-  if (n <= 0) return true;
+  int totalRows = store.listCount();
+  if (totalRows <= 0) return true;
 
   if (lx < CHAT_SIDE_L) return handleInput(KEY_PREV);
   if (lx > CHAT_SIDE_R) return handleInput(KEY_NEXT);
   const int screen_h = 240;
 
   const int row_h = CHAT_LIST_ROW_H;
-  const int visible = chatVisibleRows(chatListBottom(screen_h), row_h);
-  _list.setViewport(n, visible, row_h, CHAT_LIST_Y0);
+  const int visibleRowsCount = chatVisibleRowsCount(chatListBottom(screen_h), row_h);
+  _list.setViewport(totalRows, visibleRowsCount, row_h, CHAT_LIST_Y0);
   int i = _list.indexAtY(ly);
   if (i >= 0) {
     // A tap opens only the already highlighted row. Other rows stay unselected.
@@ -407,7 +408,7 @@ static void drawWrappedBody(DisplayDriver& display, const char* text, int x, int
 
 int ChatThreadScreen::render(DisplayDriver& display) {
   static ChatMsg buf[UI_CHAT_HISTORY];
-  int n = _task->chatStore().collectThread(_kind, _pubkey, _channel_idx, buf, UI_CHAT_HISTORY);
+  int totalRows = _task->chatStore().collectThread(_kind, _pubkey, _channel_idx, buf, UI_CHAT_HISTORY);
   const int title_h = CHAT_TITLE_H;
   const int text_y = (title_h > 16) ? 8 : 2;
 
@@ -423,7 +424,7 @@ int ChatThreadScreen::render(DisplayDriver& display) {
 
   drawChatBottomButtons(display, "Write");
 
-  if (n == 0) {
+  if (totalRows == 0) {
     display.setColor(UIColor::secondary_txt);
     display.drawTextCentered(display.width() / 2, display.height() / 2 - 8, "No messages");
     return 800;
@@ -439,20 +440,20 @@ int ChatThreadScreen::render(DisplayDriver& display) {
   int text_w = threadBubbleInnerW(bubble_w);
 
   int heights[UI_CHAT_HISTORY];
-  for (int i = 0; i < n; i++) {
+  for (int i = 0; i < totalRows; i++) {
     heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
   }
 
   // buf[0] is newest. The thread keeps the newest visible message at the bottom.
-  _thread.fitMessages(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
-  const bool scrollable = (_thread.newest() > 0) || (_thread.oldest() < n - 1);
-  if (scrollable) {
+  _thread.fitMessages(heights, totalRows, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
+  const bool needsScrollbar = _thread.needsScrollbar();
+  if (needsScrollbar) {
     bubble_w = display.width() - 12;
     text_w = threadBubbleInnerW(bubble_w);
-    for (int i = 0; i < n; i++) {
+    for (int i = 0; i < totalRows; i++) {
       heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
     }
-    _thread.fitMessages(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
+    _thread.fitMessages(heights, totalRows, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
   }
 
   const bool tall = _thread.bottomMessageTall();

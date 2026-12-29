@@ -59,8 +59,8 @@ void MessageThread::keepOldestInView(const int* heights) {
   }
 }
 
-void MessageThread::fitMessages(const int* heights, int n, int content_h, int gap, int line_h, int view_y) {
-  _n = n < 0 ? 0 : n;
+void MessageThread::fitMessages(const int* heights, int totalRows, int content_h, int gap, int line_h, int view_y) {
+  _n = totalRows < 0 ? 0 : totalRows;
   _gap = gap < 0 ? 0 : gap;
   _line_h = line_h < 1 ? 1 : line_h;
   _content_h = content_h;
