@@ -16,13 +16,16 @@ class TapST7789Display : public DisplayDriver {
 
   float scaleX() const;
   float scaleY() const;
+  void fillPanelRect(int x, int y, int w, int h);
+  void fillPanelRgb(int x, int y, int w, int h, ColorVal c);
+
+  bool i2c_probe(TwoWire& wire, uint8_t addr);
+public:
   int mapX(int x) const;
   int mapY(int y) const;
   int mapW(int w) const;
   int mapH(int h) const;
 
-  bool i2c_probe(TwoWire& wire, uint8_t addr);
-public:
   // WisMesh TAP V1 / RAK14014: native 240x320 panel driven landscape as 320x240 full-bleed.
   // (240x135 letterboxing left uninitialized RAM noise around a centered UI.)
   TapST7789Display() : DisplayDriver(128, 64), display(&SPI1, PIN_TFT_RST, PIN_TFT_DC, PIN_TFT_CS, GEOMETRY_RAWMODE, 320, 240) {_isOn = false;}
@@ -44,7 +47,10 @@ public:
   void drawRect(int x, int y, int w, int h) override;
   void drawRoundRect(int x, int y, int w, int h, int radius);
   void fillCircle(int x, int y, int radius);
-  void fillRgbDirect(int x, int y, int w, int h, ColorVal c);
+  // Physical panel pixels, bypassing layout scale. Used when a native-width
+  // mark must land on the same columns from both 128×64 and 320×240 pages.
+  void fillRectNative(int x, int y, int w, int h);
+  void fillRgbNative(int x, int y, int w, int h, ColorVal c);
   void drawCompassRose(int cx, int cy, int radius, bool valid, float headingDeg);
   void drawXbm(int x, int y, const uint8_t* bits, int w, int h) override;
   uint16_t getTextWidth(const char* str) override;

@@ -1,6 +1,7 @@
 
 #include "ChatUI.h"
 #include "UITask.h"
+#include "Scrollbar.h"
 #include <helpers/TxtDataHelpers.h>
 #include <stdio.h>
 
@@ -192,24 +193,6 @@ static void drawChatBottomButtons(DisplayDriver& display, const char* action_lab
   drawChatBtn(display, action_btn, action_lbl);
 }
 
-// Right-edge scroll track + thumb (same affordance as Discover/Recent).
-static void drawListScrollCue(DisplayDriver& display, int list_y0, int list_bottom,
-                              int scroll, int visible, int count) {
-  if (count <= visible || list_bottom <= list_y0 + 4) return;
-  const int track_w = 3;
-  const int track_x = display.width() - 5;
-  const int track_h = list_bottom - list_y0;
-  display.setColor(UIColor::secondary_txt);
-  display.fillRect(track_x, list_y0, track_w, track_h);
-  int maxs = count - visible;
-  int thumb_h = (track_h * visible) / count;
-  if (thumb_h < 3) thumb_h = 3;
-  if (thumb_h > track_h) thumb_h = track_h;
-  int thumb_y = list_y0 + ((track_h - thumb_h) * scroll) / maxs;
-  display.setColor(UIColor::primary_txt);
-  display.fillRect(track_x, thumb_y, track_w + 1, thumb_h);
-}
-
 // ----- Chats list -----
 
 void ChatsListScreen::open() {
@@ -282,7 +265,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   }
 
   display.setTextSize(1);
-  drawListScrollCue(display, list_y0, list_y0 + visible * row_h, _scroll, visible, n);
+  drawScrollbar(display, _scroll * row_h, n * row_h, list_y0, visible * row_h);
   return 500;
 }
 
@@ -577,9 +560,17 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     y += bubble_h + CHAT_BUBBLE_GAP;
   }
 
-  int max_scroll = (n > 1) ? (n - 1) : 0;
-  drawListScrollCue(display, list_y0, content_bottom,
-                    max_scroll - _scroll, last - _scroll + 1, n);
+  int thread_h = 0;
+  int scroll_from_top = 0;
+  for (int i = 0; i < n; i++) {
+    thread_h += heights[i];
+    if (i + 1 < n) thread_h += CHAT_BUBBLE_GAP;
+    if (i > last) {
+      scroll_from_top += heights[i] + CHAT_BUBBLE_GAP;
+    }
+  }
+  if (tall) scroll_from_top += _line_scroll;
+  drawScrollbar(display, scroll_from_top, thread_h, list_y0, content_h);
   return 600;
 }
 

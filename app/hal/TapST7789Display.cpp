@@ -291,20 +291,25 @@ void TapST7789Display::printWordWrap(const char* str, int max_width) {
   display.drawStringMaxWidth(_x, _y, mapW(max_width), prepared);
 }
 
-void TapST7789Display::fillRect(int x, int y, int w, int h) {
-  const int px = mapX(x);
-  const int py = mapY(y);
-  const int pw = mapW(w);
-  const int ph = mapH(h);
-  display.fillRect(px, py, pw, ph);
+void TapST7789Display::fillPanelRect(int x, int y, int w, int h) {
+  if (w <= 0 || h <= 0) return;
+  display.fillRect(x, y, w, h);
   // Non-B/W colors: queue an RGB overlay so they survive the mono white flush.
   if (_color != (ColorVal)OLEDDISPLAY_COLOR::BLACK &&
       _color != (ColorVal)OLEDDISPLAY_COLOR::WHITE &&
-      _rgb_overlay_n < kMaxRgbOverlay && pw > 0 && ph > 0) {
+      _rgb_overlay_n < kMaxRgbOverlay) {
     _rgb_overlay[_rgb_overlay_n++] = {
-      kRgbOverlayRect, (uint16_t)px, (uint16_t)py, (uint16_t)pw, (uint16_t)ph, (uint16_t)_color
+      kRgbOverlayRect, (uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, (uint16_t)_color
     };
   }
+}
+
+void TapST7789Display::fillRect(int x, int y, int w, int h) {
+  fillPanelRect(mapX(x), mapY(y), mapW(w), mapH(h));
+}
+
+void TapST7789Display::fillRectNative(int x, int y, int w, int h) {
+  fillPanelRect(x, y, w, h);
 }
 
 void TapST7789Display::drawRect(int x, int y, int w, int h) {
@@ -358,14 +363,13 @@ void TapST7789Display::fillCircle(int x, int y, int radius) {
   display.fillCircle(px, py, pr);
 }
 
-void TapST7789Display::fillRgbDirect(int x, int y, int w, int h, ColorVal c) {
+void TapST7789Display::fillPanelRgb(int x, int y, int w, int h, ColorVal c) {
   if (w <= 0 || h <= 0) return;
-  const int px = mapX(x);
-  const int py = mapY(y);
-  const int pw = mapW(w);
-  const int ph = mapH(h);
-  if (pw <= 0 || ph <= 0) return;
-  display.fillRgbRect((uint16_t)px, (uint16_t)py, (uint16_t)pw, (uint16_t)ph, (uint16_t)c);
+  display.fillRgbRect((uint16_t)x, (uint16_t)y, (uint16_t)w, (uint16_t)h, (uint16_t)c);
+}
+
+void TapST7789Display::fillRgbNative(int x, int y, int w, int h, ColorVal c) {
+  fillPanelRgb(x, y, w, h, c);
 }
 
 // Two-part needle, north half filled and south half outlined, with an upright "N"

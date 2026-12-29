@@ -1,6 +1,7 @@
 #include "DisplaySettings.h"
 #include "UITask.h"
 #include "TapSettings.h"
+#include "Scrollbar.h"
 #include <stdio.h>
 
 static const int SET_TITLE_H = 32;
@@ -133,18 +134,8 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
     display.fillRect(8, y + SET_ROW_H - 2, display.width() - 16 - scroll_gutter, 1);
   }
 
-  if (scrollable) {
-    const int track_x = display.width() - 5;
-    const int track_h = visible * SET_ROW_H;
-    display.setColor(UIColor::secondary_txt);
-    display.fillRect(track_x, SET_ROW_Y0, 3, track_h);
-    int maxs = SET_ROW_COUNT - visible;
-    int thumb_h = (track_h * visible) / SET_ROW_COUNT;
-    if (thumb_h < 3) thumb_h = 3;
-    int thumb_y = SET_ROW_Y0 + ((track_h - thumb_h) * _scroll) / maxs;
-    display.setColor(UIColor::primary_txt);
-    display.fillRect(track_x, thumb_y, 4, thumb_h);
-  }
+  drawScrollbar(display, _scroll * SET_ROW_H, SET_ROW_COUNT * SET_ROW_H,
+                SET_ROW_Y0, visible * SET_ROW_H);
 
   drawSettingsBack(display);
   return 500;

@@ -36,6 +36,7 @@
   #include "DisplaySettings.h"
   #include "NumberInputScreen.h"
   #include "OptionSelectionInput.h"
+  #include "Scrollbar.h"
   static FT6336Touch tap_touch;
 
 // Copied from simple_repeater
@@ -169,7 +170,7 @@ class HomeScreen : public TapUIScreen {
   bool _aktion_hit = false;
   int16_t _aktion_x0 = 0, _aktion_y0 = 0, _aktion_x1 = 0, _aktion_y1 = 0;
 
-  // Battery fill geom from last full render — charge breath patches via fillRgbDirect
+  // Battery fill geom from last full render — charge breath patches via fillRgbNative
   // so Home's heavy mono content (clock/date/% ) is not flushed every tick.
   bool _batt_fill_ok = false;
   int16_t _batt_fx = 0, _batt_fy = 0, _batt_fh = 0, _batt_fmax = 0, _batt_fill = -1;
@@ -209,23 +210,6 @@ class HomeScreen : public TapUIScreen {
   // Max Y for page body content (1px gap above one-line Aktion).
   int aktionContentCeiling(DisplayDriver& display) const {
     return display.height() - AKTION_H - 1;
-  }
-
-  // Right-edge scroll track + thumb when a list overflows the visible window.
-  void drawListScrollCue(DisplayDriver& display, int list_y0, int list_bottom,
-                         int scroll, int visible, int count) {
-    if (count <= visible || list_bottom <= list_y0 + 4) return;
-    const int track_x = display.width() - 2;
-    const int track_h = list_bottom - list_y0;
-    display.setColor(UIColor::secondary_txt);
-    display.fillRect(track_x, list_y0, 1, track_h);
-    int maxs = count - visible;
-    int thumb_h = (track_h * visible) / count;
-    if (thumb_h < 3) thumb_h = 3;
-    if (thumb_h > track_h) thumb_h = track_h;
-    int thumb_y = list_y0 + ((track_h - thumb_h) * scroll) / maxs;
-    display.setColor(UIColor::primary_txt);
-    display.fillRect(track_x, thumb_y, 2, thumb_h);
   }
 
   void renderBatteryIndicator(DisplayDriver& display, uint16_t batteryMilliVolts) {
@@ -380,13 +364,18 @@ public:
       }
     }
     if (fillWidth == _batt_fill) return;
+    // fillRect paints [mapX(fx), mapX(fx)+mapW(w)). Patch that same span so
+    // an odd logical width does not leave a one-pixel hole at scale 2.5.
+    TapST7789Display& tap = tapDisp(display);
+    const int px0 = tap.mapX(_batt_fx);
+    const int py = tap.mapY(_batt_fy);
+    const int ph = tap.mapH(_batt_fh);
+    const int old_end = px0 + tap.mapW(_batt_fill);
+    const int new_end = px0 + tap.mapW(fillWidth);
     if (fillWidth < _batt_fill) {
-      tapDisp(display).fillRgbDirect(_batt_fx + fillWidth, _batt_fy,
-                            _batt_fill - fillWidth, _batt_fh,
-                            UIColor::window_bkg);
+      tap.fillRgbNative(new_end, py, old_end - new_end, ph, UIColor::window_bkg);
     } else {
-      tapDisp(display).fillRgbDirect(_batt_fx + _batt_fill, _batt_fy,
-                            fillWidth - _batt_fill, _batt_fh, kChargeGreen);
+      tap.fillRgbNative(old_end, py, new_end - old_end, ph, kChargeGreen);
     }
     _batt_fill = (int16_t)fillWidth;
   }
@@ -697,8 +686,8 @@ public:
       if (n == 0) {
         display.drawTextCentered(display.width() / 2, 32, "No recent adverts");
       } else {
-        drawListScrollCue(display, list_y0, list_y0 + recent_visible * row_h,
-                          recent_scroll, recent_visible, n);
+        drawScrollbar(display, recent_scroll * row_h, n * row_h,
+                      list_y0, recent_visible * row_h);
       }
     } else if (_page == HomePage::CHATS) {
       // Page name already in status bar — body is unread count + Aktion only.
@@ -867,8 +856,8 @@ public:
         display.setColor(UIColor::secondary_txt);
         display.drawTextCentered(display.width() / 2, 28, "No nodes yet");
       } else {
-        drawListScrollCue(display, list_y0, list_y0 + disc_visible * row_h,
-                          disc_scroll, disc_visible, count);
+        drawScrollbar(display, disc_scroll * row_h, count * row_h,
+                      list_y0, disc_visible * row_h);
       }
       if (searching) {
         return 1000; // more frequent updates just after req
