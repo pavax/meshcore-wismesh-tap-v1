@@ -19,6 +19,9 @@ class MessageThread {
   int _scroll_from_top = 0;
   bool _tall = false;
 
+  void measure(const int* heights);
+  void keepOldestInView(const int* heights);
+
 public:
   void reset();
   void layout(const int* heights, int n, int content_h, int gap, int line_h, int view_y);
