@@ -456,7 +456,7 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     _thread.fitMessages(heights, totalRows, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
   }
 
-  const bool tall = _thread.bottomMessageTall();
+  const bool tall = _thread.bottomMessageExceedsView();
   const int last = _thread.oldest();
   // Start the first bubble just under the title so short threads do not leave
   // a large empty gap under the title.

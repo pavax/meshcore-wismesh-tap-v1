@@ -44,8 +44,8 @@ public:
   int totalRows() const { return _n; }
   // True when the thread does not fit, so it needs a scrollbar.
   bool needsScrollbar() const { return _n > 0 && (_scroll > 0 || _last < _n - 1); }
-  // True when the bottom message is taller than the thread area.
-  bool bottomMessageTall() const { return _tall; }
+  // True when the bottom message is taller than the thread area and does not fit.
+  bool bottomMessageExceedsView() const { return _tall; }
   // Pixels scrolled into a tall message.
   int lineScroll() const { return _line_scroll; }
   // Y of the first bubble. Shifted up when a tall message is line-scrolled.
