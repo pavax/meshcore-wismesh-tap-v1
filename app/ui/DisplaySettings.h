@@ -1,15 +1,16 @@
 #pragma once
 
 #include "TapUIScreen.h"
+#include "SettingsList.h"
 
 class UITask;
 
 class DisplaySettingsScreen : public TapUIScreen {
   UITask* _task;
-  int _scroll;
+  SettingsList _list;
 
 public:
-  explicit DisplaySettingsScreen(UITask* task) : _task(task), _scroll(0) {}
+  explicit DisplaySettingsScreen(UITask* task) : _task(task) {}
   void open();
   int render(DisplayDriver& display) override;
   bool handleInput(char c) override;

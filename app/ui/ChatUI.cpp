@@ -1,7 +1,6 @@
 
 #include "ChatUI.h"
 #include "UITask.h"
-#include "Scrollbar.h"
 #include <helpers/TxtDataHelpers.h>
 #include <stdio.h>
 
@@ -197,8 +196,7 @@ static void drawChatBottomButtons(DisplayDriver& display, const char* action_lab
 
 void ChatsListScreen::open() {
   _task->chatStore().seedFromMesh(_task->getMesh());
-  _sel = 0;
-  _scroll = 0;
+  _list.reset();
 }
 
 int ChatsListScreen::render(DisplayDriver& display) {
@@ -229,18 +227,16 @@ int ChatsListScreen::render(DisplayDriver& display) {
   const int row_h = CHAT_LIST_ROW_H;
   const int visible = chatVisibleRows(chatListBottom(display.height()), row_h);
   const int list_y0 = CHAT_LIST_Y0;
-  if (_sel < _scroll) _scroll = _sel;
-  if (_sel >= _scroll + visible) _scroll = _sel - visible + 1;
-  const bool scrollable = n > visible;
-  const int scroll_gutter = scrollable ? 8 : 0;
+  _list.setWindow(n, visible, row_h, list_y0);
+  const int scroll_gutter = _list.scrollable() ? 8 : 0;
 
-  for (int row = 0; row < visible; row++) {
-    int i = _scroll + row;
+  for (int row = 0; row < _list.visible(); row++) {
+    int i = _list.scroll() + row;
     if (i >= n) break;
     const ChatListEntry* e = store.listEntry(i);
     if (!e) break;
     int y = list_y0 + row * row_h;
-    bool selected = (i == _sel);
+    bool selected = (i == _list.selected());
     if (selected) {
       // White bar with black text so the highlighted chat is obvious on the black panel.
       display.setColor(UIColor::primary_txt);
@@ -265,7 +261,7 @@ int ChatsListScreen::render(DisplayDriver& display) {
   }
 
   display.setTextSize(1);
-  drawScrollbar(display, _scroll * row_h, n * row_h, list_y0, visible * row_h);
+  _list.drawBar(display);
   return 500;
 }
 
@@ -277,24 +273,14 @@ bool ChatsListScreen::handleInput(char c) {
     return true;
   }
   if (n <= 0) return false;
-  if (c == KEY_UP) {
-    if (_sel > 0) _sel--;
-    return true;
-  }
-  if (c == KEY_DOWN) {
-    if (_sel < n - 1) _sel++;
-    return true;
-  }
-  if (c == KEY_PREV || c == KEY_LEFT) {
-    _sel = (_sel + n - 1) % n;
-    return true;
-  }
-  if (c == KEY_NEXT || c == KEY_RIGHT) {
-    _sel = (_sel + 1) % n;
-    return true;
-  }
+  _list.setWindow(n, chatVisibleRows(chatListBottom(240), CHAT_LIST_ROW_H),
+                  CHAT_LIST_ROW_H, CHAT_LIST_Y0);
+  if (c == KEY_UP) return _list.move(-1, false);
+  if (c == KEY_DOWN) return _list.move(1, false);
+  if (c == KEY_PREV || c == KEY_LEFT) return _list.move(-1, true);
+  if (c == KEY_NEXT || c == KEY_RIGHT) return _list.move(1, true);
   if (c == KEY_ENTER || c == KEY_SELECT) {
-    const ChatListEntry* e = store.listEntry(_sel);
+    const ChatListEntry* e = store.listEntry(_list.selected());
     if (!e) return true;
     _task->openChatThread(e->kind, e->pubkey_prefix, e->channel_idx, e->name);
     return true;
@@ -325,15 +311,12 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
 
   const int row_h = CHAT_LIST_ROW_H;
   const int visible = chatVisibleRows(chatListBottom(screen_h), row_h);
-  const int list_y0 = CHAT_LIST_Y0;
-  if (ly >= list_y0 && ly < list_y0 + visible * row_h) {
-    int row = (ly - list_y0) / row_h;
-    int i = _scroll + row;
-    if (i >= 0 && i < n) {
-      // A tap opens only the already highlighted row. Other rows stay unselected.
-      if (i != _sel) return true;
-      return handleInput(KEY_ENTER);
-    }
+  _list.setWindow(n, visible, row_h, CHAT_LIST_Y0);
+  int i = _list.indexAtY(ly);
+  if (i >= 0) {
+    // A tap opens only the already highlighted row. Other rows stay unselected.
+    if (i != _list.selected()) return true;
+    return handleInput(KEY_ENTER);
   }
   return false;
 }
@@ -343,9 +326,7 @@ bool ChatsListScreen::handleTap(int16_t lx, int16_t ly) {
 void ChatThreadScreen::open(uint8_t kind, const uint8_t* pubkey8, uint8_t channel_idx, const char* name) {
   _kind = kind;
   _channel_idx = channel_idx;
-  _scroll = 0;
-  _line_scroll = 0;
-  _line_scroll_max = 0;
+  _thread.reset();
   if (pubkey8) memcpy(_pubkey, pubkey8, 8);
   else memset(_pubkey, 0, sizeof(_pubkey));
   _name[0] = 0;
@@ -462,55 +443,26 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
   }
 
-  if (_scroll > n - 1) _scroll = n - 1;
-  if (_scroll < 0) _scroll = 0;
-
-  // buf[0] is newest. _scroll is the newest message kept at the bottom of the window.
-  int last = _scroll;  // oldest message index that still fits
-  int total = 0;
-  for (int i = _scroll; i < n; i++) {
-    if (i > _scroll && total + heights[i] > content_h) break;
-    total += heights[i];
-    last = i;
-  }
-  const bool scrollable = (_scroll > 0) || (last < n - 1);
+  // buf[0] is newest. The thread keeps the newest visible message at the bottom.
+  _thread.layout(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
+  const bool scrollable = (_thread.newest() > 0) || (_thread.oldest() < n - 1);
   if (scrollable) {
     bubble_w = display.width() - 12;
     text_w = threadBubbleInnerW(bubble_w);
-    total = 0;
-    last = _scroll;
     for (int i = 0; i < n; i++) {
       heights[i] = threadBlockHeight(display, _task, buf[i], text_w);
     }
-    for (int i = _scroll; i < n; i++) {
-      if (i > _scroll && total + heights[i] > content_h) break;
-      total += heights[i];
-      last = i;
-    }
+    _thread.layout(heights, n, content_h, CHAT_BUBBLE_GAP, CHAT_LINE_H, list_y0);
   }
 
-  // A bubble taller than the thread area is shown alone and scrolled by line.
-  const bool tall = heights[_scroll] > content_h;
-  if (tall) {
-    last = _scroll;
-    total = heights[_scroll];
-    int max_line = total - content_h;
-    if (max_line < 0) max_line = 0;
-    if (_line_scroll > max_line) _line_scroll = max_line;
-    if (_line_scroll < 0) _line_scroll = 0;
-    _line_scroll_max = max_line;
-  } else {
-    _line_scroll = 0;
-    _line_scroll_max = 0;
-  }
-
+  const bool tall = _thread.tall();
+  const int last = _thread.oldest();
   // Start the first bubble just under the title so short threads do not leave
   // a large empty gap under the title.
-  int y = list_y0;
-  if (tall) y = list_y0 - _line_scroll;
+  int y = _thread.startY();
 
   // Older messages above, newer below. Full-width bubbles, not left/right aligned.
-  for (int i = last; i >= _scroll; i--) {
+  for (int i = last; i >= _thread.newest(); i--) {
     const ChatMsg& m = buf[i];
     char sender[32];
     const char* body = m.text;
@@ -560,17 +512,7 @@ int ChatThreadScreen::render(DisplayDriver& display) {
     y += bubble_h + CHAT_BUBBLE_GAP;
   }
 
-  int thread_h = 0;
-  int scroll_from_top = 0;
-  for (int i = 0; i < n; i++) {
-    thread_h += heights[i];
-    if (i + 1 < n) thread_h += CHAT_BUBBLE_GAP;
-    if (i > last) {
-      scroll_from_top += heights[i] + CHAT_BUBBLE_GAP;
-    }
-  }
-  if (tall) scroll_from_top += _line_scroll;
-  drawScrollbar(display, scroll_from_top, thread_h, list_y0, content_h);
+  _thread.drawBar(display);
   return 600;
 }
 
@@ -579,25 +521,8 @@ bool ChatThreadScreen::handleInput(char c) {
     _task->openChatsList();
     return true;
   }
-  if (c == KEY_PREV || c == KEY_LEFT || c == KEY_UP) {
-    if (_line_scroll < _line_scroll_max) {
-      _line_scroll += CHAT_LINE_H;
-      if (_line_scroll > _line_scroll_max) _line_scroll = _line_scroll_max;
-      return true;
-    }
-    _scroll++;
-    _line_scroll = 0;
-    return true;
-  }
-  if (c == KEY_NEXT || c == KEY_RIGHT || c == KEY_DOWN) {
-    if (_line_scroll > 0) {
-      _line_scroll -= CHAT_LINE_H;
-      if (_line_scroll < 0) _line_scroll = 0;
-      return true;
-    }
-    if (_scroll > 0) _scroll--;
-    return true;
-  }
+  if (c == KEY_PREV || c == KEY_LEFT || c == KEY_UP) return _thread.older();
+  if (c == KEY_NEXT || c == KEY_RIGHT || c == KEY_DOWN) return _thread.newer();
   if (c == KEY_ENTER || c == KEY_SELECT) {
     _task->openChatCompose();
     return true;

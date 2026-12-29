@@ -5,6 +5,7 @@
 #include <time.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <string.h>
 #include <RTClib.h>
 
 #ifndef AUTO_OFF_MILLIS
@@ -36,7 +37,7 @@
   #include "DisplaySettings.h"
   #include "NumberInputScreen.h"
   #include "OptionSelectionInput.h"
-  #include "Scrollbar.h"
+  #include "ContentList.h"
   static FT6336Touch tap_touch;
 
 // Copied from simple_repeater
@@ -129,6 +130,7 @@ static void formatFixAgeLabel(char* buf, size_t size, uint32_t seconds) {
 
 struct AdvertPath {
   char    name[32];
+  uint8_t pubkey[8];
   uint32_t recv_timestamp;
 };
 
@@ -157,14 +159,12 @@ class HomeScreen : public TapUIScreen {
   uint32_t _shutdown_armed_ms;   // when armed (auto-cancel after timeout)
   int recent_next_idx;
   AdvertPath recent[UI_RECENT_LIST_SIZE];
-  int recent_scroll = 0;
-  int recent_visible = 4;
+  ContentList recent_list;
   DiscoveredNode discovered[DISCOVERED_NODES_TABLE_SIZE]; // not circular, latest discovered nodes are not kept
   uint32_t disc_node_req_tag = 0;
   uint32_t disc_nodes_count = 0;
   uint32_t discovery_req_time = 0;
-  int disc_scroll = 0;
-  int disc_visible = 3;
+  ContentList disc_list;
 
   // Last drawn Aktion button hit box (logical coords); tapping it = KEY_ENTER.
   bool _aktion_hit = false;
@@ -325,7 +325,6 @@ public:
   {
     memset(recent, 0, sizeof(recent));
     recent_next_idx = 0;
-    recent_scroll = 0;
   }
 
   // Patch charge-green fill without startFrame/display() — Home's clock/date/% and
@@ -398,21 +397,42 @@ public:
     return n;
   }
 
-  static int clampScroll(int scroll, int count, int visible) {
-    int maxs = (count > visible) ? (count - visible) : 0;
-    if (scroll < 0) return 0;
-    if (scroll > maxs) return maxs;
-    return scroll;
+  ContentList* activeList() {
+    if (_page == HomePage::RECENT) return &recent_list;
+    if (_page == HomePage::DISCOVERY) return &disc_list;
+    return NULL;
   }
 
-  bool handleListScroll(int dir) {
-    if (_page == HomePage::RECENT) {
-      recent_scroll = clampScroll(recent_scroll + dir, countRecent(), recent_visible);
+  const AdvertPath* recentAt(int index) const {
+    int seen = 0;
+    for (int i = 0, k = recent_next_idx; i < UI_RECENT_LIST_SIZE; i++, k = (k + 1) % UI_RECENT_LIST_SIZE) {
+      if (recent[k].name[0] == 0) continue;
+      if (seen == index) return &recent[k];
+      seen++;
+    }
+    return NULL;
+  }
+
+  bool openContact(const uint8_t* pubkey8, const char* name) {
+    ContactInfo* c = _task->getMesh() ? _task->getMesh()->lookupContactByPubKey(pubkey8, 8) : NULL;
+    if (!c) {
+      _task->showAlert("Unknown contact", 1200);
       return true;
     }
+    _task->openChatThread(CHAT_KIND_DM, c->id.pub_key, 0, c->name[0] ? c->name : name);
+    return true;
+  }
+
+  bool openListItem(int index) {
+    if (_page == HomePage::RECENT) {
+      const AdvertPath* a = recentAt(index);
+      if (!a) return false;
+      return openContact(a->pubkey, a->name);
+    }
     if (_page == HomePage::DISCOVERY) {
-      disc_scroll = clampScroll(disc_scroll + dir, (int)disc_nodes_count, disc_visible);
-      return true;
+      if (index < 0 || index >= (int)disc_nodes_count) return false;
+      const DiscoveredNode* a = &discovered[index];
+      return openContact(a->pubkey_prefix, a->name);
     }
     return false;
   }
@@ -443,6 +463,7 @@ public:
     recent_next_idx = (recent_next_idx + 1) % UI_RECENT_LIST_SIZE;
 
     StrHelper::strncpy(p->name, contact.name, sizeof(p->name));
+    memcpy(p->pubkey, contact.id.pub_key, sizeof(p->pubkey));
     p->recv_timestamp = _rtc->getCurrentTime();
   }
 
@@ -453,7 +474,7 @@ public:
     _task->getMesh()->getRNG()->random((uint8_t *) &disc_node_req_tag, 4);  // generate random tag
     memcpy(&cmd_bytes[2], &disc_node_req_tag, 4);
     disc_nodes_count = 0;
-    disc_scroll = 0;
+    disc_list.reset();
     mesh::Packet* req = _task->getMesh()->createControlData(cmd_bytes, sizeof(cmd_bytes));
     if (req) {
       _task->getMesh()->sendZeroHop(req);
@@ -646,24 +667,15 @@ public:
       const int row_h = 9;
       const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
       const int list_bottom = display.height() - 1;
-      recent_visible = (list_bottom - list_y0) / row_h;
+      int recent_visible = (list_bottom - list_y0) / row_h;
       if (recent_visible < 1) recent_visible = 1;
       int n = countRecent();
-      recent_scroll = clampScroll(recent_scroll, n, recent_visible);
-      const bool scrollable = n > recent_visible;
-      const int scroll_gutter = scrollable ? 3 : 0;
+      recent_list.setWindow(n, recent_visible, row_h, list_y0);
+      const int scroll_gutter = recent_list.scrollable() ? 3 : 0;
       int y = list_y0;
-      int shown = 0;
-      int skipped = 0;
-      for (int i = 0, k = recent_next_idx; i < UI_RECENT_LIST_SIZE; i++, k = (k + 1) % UI_RECENT_LIST_SIZE) {
-        auto a = &recent[k];
-        if (a->name[0] == 0) continue;  // empty slot
-        if (skipped < recent_scroll) {
-          skipped++;
-          continue;
-        }
-        if (shown >= recent_visible) break;
-        shown++;
+      for (int row = 0; row < recent_list.visible(); row++) {
+        const AdvertPath* a = recentAt(recent_list.scroll() + row);
+        if (!a) break;
         int secs = _rtc->getCurrentTime() - a->recv_timestamp;
         if (secs < 60) {
           sprintf(tmp, "%ds", secs);
@@ -686,8 +698,7 @@ public:
       if (n == 0) {
         display.drawTextCentered(display.width() / 2, 32, "No recent adverts");
       } else {
-        drawScrollbar(display, recent_scroll * row_h, n * row_h,
-                      list_y0, recent_visible * row_h);
+        recent_list.drawBar(display);
       }
     } else if (_page == HomePage::CHATS) {
       // Page name already in status bar — body is unread count + Aktion only.
@@ -822,15 +833,14 @@ public:
       const int row_h = 9;
       const int list_y0 = UI_DOTS_Y + 5;  // clear page dots
       const int list_bottom = searching ? (display.height() - 1) : aktionContentCeiling(display);
-      disc_visible = (list_bottom - list_y0) / row_h;
+      int disc_visible = (list_bottom - list_y0) / row_h;
       if (disc_visible < 1) disc_visible = 1;
-      disc_scroll = clampScroll(disc_scroll, count, disc_visible);
-      const bool scrollable = count > disc_visible;
-      const int scroll_gutter = scrollable ? 3 : 0;
+      disc_list.setWindow(count, disc_visible, row_h, list_y0);
+      const int scroll_gutter = disc_list.scrollable() ? 3 : 0;
       int y = list_y0;
-      int end = disc_scroll + disc_visible;
-      if (end > count) end = count;
-      for (int i = disc_scroll; i < end; i++, y += row_h) {
+      for (int row = 0; row < disc_list.visible(); row++) {
+        int i = disc_list.scroll() + row;
+        if (i >= count) break;
         char name[32];
         auto a = &discovered[i];
         if ((a->name[0] == 0) || !_node_prefs->ui_nd_name) {
@@ -851,13 +861,13 @@ public:
         display.drawTextEllipsized(0, y, max_name_width, filtered_name);
         display.setCursor(display.width() - snr_width - 1 - scroll_gutter, y);
         display.print(snr_s);
+        y += row_h;
       }
       if (count == 0 && !searching) {
         display.setColor(UIColor::secondary_txt);
         display.drawTextCentered(display.width() / 2, 28, "No nodes yet");
       } else {
-        drawScrollbar(display, disc_scroll * row_h, count * row_h,
-                      list_y0, disc_visible * row_h);
+        disc_list.drawBar(display);
       }
       if (searching) {
         return 1000; // more frequent updates just after req
@@ -922,8 +932,16 @@ public:
       // No page-entry alert splash — open directly into content.
       return true;
     }
-    if (c == KEY_UP) return handleListScroll(-1);
-    if (c == KEY_DOWN) return handleListScroll(1);
+    if (c == KEY_UP || c == KEY_DOWN) {
+      ContentList* list = activeList();
+      if (!list) return false;
+      if (_page == HomePage::RECENT) {
+        list->setWindow(countRecent(), list->visible(), 9, UI_DOTS_Y + 5);
+      } else {
+        list->setWindow((int)disc_nodes_count, list->visible(), 9, UI_DOTS_Y + 5);
+      }
+      return list->step(c == KEY_UP ? -1 : 1);
+    }
     // Title/select = rename; center on home MSG = open chats
     if (c == KEY_SELECT && _page == HomePage::FIRST) {
       _task->openNameEditor();
@@ -1025,6 +1043,13 @@ public:
     if (on_aktion && long_enough)
       return handleInput(KEY_ENTER);
 
+    if (_page == HomePage::RECENT || _page == HomePage::DISCOVERY) {
+      ContentList* list = activeList();
+      int index = list ? list->indexAtY(ly) : -1;
+      if (index >= 0) return openListItem(index);
+      return false;
+    }
+
     // TAP: no center-icon activate — only Aktion button (plus Home MSG strip below).
     if (_page == HomePage::SHUTDOWN)
       return false;
@@ -1033,7 +1058,6 @@ public:
     if (_page == HomePage::ADVERT) return false;
     if (_page == HomePage::CHATS) return false;
     if (_page == HomePage::DISPLAY_PAGE) return false;
-    if (_page == HomePage::DISCOVERY) return false;
 
     if (_page == HomePage::SHUTDOWN) {
       if (lx >= 52 && lx <= 76 && ly >= 16 && ly <= 52 && long_enough)

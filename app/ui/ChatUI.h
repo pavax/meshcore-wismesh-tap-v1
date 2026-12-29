@@ -4,17 +4,18 @@
 #include "ChatStore.h"
 #include "VirtualKeyboard.h"
 #include "TapUIScreen.h"
+#include "SelectableList.h"
+#include "MessageThread.h"
 #include <string.h>
 
 class UITask;
 
 class ChatsListScreen : public TapUIScreen {
   UITask* _task;
-  int _sel;
-  int _scroll;
+  SelectableList _list;
 
 public:
-  explicit ChatsListScreen(UITask* task) : _task(task), _sel(0), _scroll(0) {}
+  explicit ChatsListScreen(UITask* task) : _task(task) {}
   void open();
   int render(DisplayDriver& display) override;
   bool handleInput(char c) override;
@@ -27,13 +28,11 @@ class ChatThreadScreen : public TapUIScreen {
   uint8_t _channel_idx;
   uint8_t _pubkey[8];
   char _name[UI_CHAT_NAME_LEN];
-  int _scroll; // offset into newest-first thread
-  int _line_scroll; // pixels into a bubble taller than the thread area
-  int _line_scroll_max;
+  MessageThread _thread;
 
 public:
   explicit ChatThreadScreen(UITask* task)
-      : _task(task), _kind(CHAT_KIND_DM), _channel_idx(0), _scroll(0), _line_scroll(0), _line_scroll_max(0) {
+      : _task(task), _kind(CHAT_KIND_DM), _channel_idx(0) {
     memset(_pubkey, 0, sizeof(_pubkey));
     _name[0] = 0;
   }

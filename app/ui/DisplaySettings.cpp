@@ -1,7 +1,6 @@
 #include "DisplaySettings.h"
 #include "UITask.h"
 #include "TapSettings.h"
-#include "Scrollbar.h"
 #include <stdio.h>
 
 static const int SET_TITLE_H = 32;
@@ -18,14 +17,6 @@ static int settingsListBottom() {
 static int settingsVisibleRows() {
   int vis = (settingsListBottom() - SET_ROW_Y0) / SET_ROW_H;
   return vis < 1 ? 1 : vis;
-}
-
-static int clampSettingsScroll(int scroll) {
-  int maxs = SET_ROW_COUNT - settingsVisibleRows();
-  if (maxs < 0) maxs = 0;
-  if (scroll < 0) return 0;
-  if (scroll > maxs) return maxs;
-  return scroll;
 }
 
 static const char* keepDisplayLabel(KeepDisplayOn mode) {
@@ -73,7 +64,7 @@ static bool backHit(int16_t x, int16_t y) {
 }
 
 void DisplaySettingsScreen::open() {
-  _scroll = 0;
+  _list.reset();
 }
 
 int DisplaySettingsScreen::render(DisplayDriver& display) {
@@ -85,9 +76,8 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   display.drawTextCentered(display.width() / 2, 8, "Display settings");
 
   const int visible = settingsVisibleRows();
-  _scroll = clampSettingsScroll(_scroll);
-  const bool scrollable = SET_ROW_COUNT > visible;
-  const int scroll_gutter = scrollable ? 8 : 0;
+  _list.setWindow(SET_ROW_COUNT, visible, SET_ROW_H, SET_ROW_Y0);
+  const int scroll_gutter = _list.scrollable() ? 8 : 0;
 
   struct Row {
     const char* label;
@@ -115,8 +105,8 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
   snprintf(rows[3].value, sizeof(rows[3].value), "%s",
            settings.showClock() ? "On" : "Off");
 
-  for (int row = 0; row < visible; row++) {
-    const int i = _scroll + row;
+  for (int row = 0; row < _list.visible(); row++) {
+    const int i = _list.scroll() + row;
     if (i >= SET_ROW_COUNT) break;
     const int y = SET_ROW_Y0 + row * SET_ROW_H;
     display.setTextSize(1);
@@ -134,8 +124,7 @@ int DisplaySettingsScreen::render(DisplayDriver& display) {
     display.fillRect(8, y + SET_ROW_H - 2, display.width() - 16 - scroll_gutter, 1);
   }
 
-  drawScrollbar(display, _scroll * SET_ROW_H, SET_ROW_COUNT * SET_ROW_H,
-                SET_ROW_Y0, visible * SET_ROW_H);
+  _list.drawBar(display);
 
   drawSettingsBack(display);
   return 500;
@@ -166,14 +155,9 @@ bool DisplaySettingsScreen::handleInput(char c) {
     _task->gotoHomeScreen();
     return true;
   }
-  if (c == KEY_UP) {
-    _scroll = clampSettingsScroll(_scroll - 1);
-    return true;
-  }
-  if (c == KEY_DOWN) {
-    _scroll = clampSettingsScroll(_scroll + 1);
-    return true;
-  }
+  _list.setWindow(SET_ROW_COUNT, settingsVisibleRows(), SET_ROW_H, SET_ROW_Y0);
+  if (c == KEY_UP) return _list.step(-1);
+  if (c == KEY_DOWN) return _list.step(1);
   return false;
 }
 
@@ -182,12 +166,11 @@ bool DisplaySettingsScreen::handleTap(int16_t lx, int16_t ly) {
     _task->gotoHomeScreen();
     return true;
   }
-  const int visible = settingsVisibleRows();
-  if (ly >= SET_ROW_Y0 && ly < SET_ROW_Y0 + visible * SET_ROW_H && ly < settingsListBottom()) {
-    const int row = (ly - SET_ROW_Y0) / SET_ROW_H;
-    const int i = clampSettingsScroll(_scroll) + row;
-    if (i >= 0 && i < SET_ROW_COUNT) applyRow(_task, i);
-    return true;
+  _list.setWindow(SET_ROW_COUNT, settingsVisibleRows(), SET_ROW_H, SET_ROW_Y0);
+  if (ly < settingsListBottom()) {
+    const int i = _list.indexAtY(ly);
+    if (i >= 0) applyRow(_task, i);
+    if (i >= 0) return true;
   }
   return false;
 }
